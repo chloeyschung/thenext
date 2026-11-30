@@ -4,30 +4,14 @@ import type { Participant, TransportMode } from "@/types/domain";
 
 import { db } from "./client";
 import { homewardPlan } from "../homeward";
-import { generateSlug } from "../slug";
 import { participants, rooms, type ParticipantRow, type RoomRow } from "./schema";
+import { meetingStore } from "../meetings/store";
 
 /**
  * 방 생성. slug 는 고유 제약이 걸려 있어 아주 드물게 충돌할 수 있으므로 몇 번 재시도한다.
  */
-export async function createRoom(name: string | null): Promise<RoomRow> {
-  const MAX_ATTEMPTS = 5;
-
-  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
-    try {
-      const [row] = await db
-        .insert(rooms)
-        .values({ slug: generateSlug(), name })
-        .returning();
-      return row;
-    } catch (error) {
-      const isDuplicate =
-        error instanceof Error && /duplicate key|unique/i.test(error.message);
-      if (!isDuplicate || attempt === MAX_ATTEMPTS - 1) throw error;
-    }
-  }
-
-  throw new Error("방 생성에 실패했습니다.");
+export async function createRoom(name: string | null, userId?: string): Promise<RoomRow> {
+  return meetingStore.create(name, userId);
 }
 
 export async function getRoomBySlug(slug: string): Promise<RoomRow | null> {
@@ -56,8 +40,8 @@ export async function addParticipant(input: {
   homeLat?: number;
   homeLng?: number;
   returnTransportMode?: TransportMode;
-}): Promise<Participant> {
-  const [row] = await db.insert(participants).values(input).returning();
+}, userId?: string): Promise<Participant> {
+  const row = await meetingStore.join(input, userId);
   return toParticipant(row);
 }
 

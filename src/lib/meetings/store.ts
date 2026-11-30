@@ -1,0 +1,40 @@
+import "server-only";
+import { count, desc, eq, sql } from "drizzle-orm";
+import { db } from "../db/client";
+import { participants, roomMemberships, rooms } from "../db/schema";
+import { generateSlug } from "../slug";
+
+type ParticipantInput = Omit<typeof participants.$inferInsert, "id" | "createdAt">;
+export function createMeetingStore(database: typeof db) {
+  return {
+    async create(name: string | null, userId?: string) {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        try {
+          return await database.transaction(async tx => {
+            const [room] = await tx.insert(rooms).values({ slug: generateSlug(), name }).returning();
+            if (userId) await tx.insert(roomMemberships).values({ userId, roomId: room.id }).onConflictDoNothing();
+            return room;
+          });
+        } catch (error) {
+          const cause = error instanceof Error && "cause" in error ? error.cause : error;
+          if (!(cause && typeof cause === "object" && "code" in cause && cause.code === "23505") || attempt === 4) throw error;
+        }
+      }
+      throw new Error("방 생성에 실패했습니다.");
+    },
+    async join(input: ParticipantInput, userId?: string) {
+      return database.transaction(async tx => {
+        const [row] = await tx.insert(participants).values(input).returning();
+        if (userId) await tx.insert(roomMemberships).values({ userId, roomId: input.roomId }).onConflictDoNothing();
+        return row;
+      });
+    },
+    async list(userId: string) {
+      // Only minimal room metadata, never private places or participants' origins.
+      return database.select({ slug: rooms.slug, name: rooms.name, participantCount: sql<number>`(${database.select({ value: count() }).from(participants).where(eq(participants.roomId, rooms.id))})::integer` })
+        .from(roomMemberships).innerJoin(rooms, eq(roomMemberships.roomId, rooms.id))
+        .where(eq(roomMemberships.userId, userId)).orderBy(desc(roomMemberships.createdAt));
+    },
+  };
+}
+export const meetingStore = createMeetingStore(db);

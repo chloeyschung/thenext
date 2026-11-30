@@ -1,16 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 
 type Props = {
   slug: string;
+  refreshStatus?: boolean;
 };
 
 /** origin 은 브라우저에만 있는 값이라, 하이드레이션 불일치 없이 읽으려면 외부 스토어로 다룬다. */
 const subscribeToNothing = () => () => {};
 
-export function ShareLink({ slug }: Props) {
+export function ShareLink({ slug, refreshStatus = false }: Props) {
   const router = useRouter();
   const [copied, setCopied] = useState(false);
 
@@ -21,11 +22,6 @@ export function ShareLink({ slug }: Props) {
     () => "",
   );
 
-  // 참여자가 들어오는 동안 방장 화면이 저절로 갱신되도록 주기적으로 새로고침한다.
-  useEffect(() => {
-    const timer = setInterval(() => router.refresh(), 5000);
-    return () => clearInterval(timer);
-  }, [router]);
 
   async function handleCopy() {
     try {
@@ -51,6 +47,7 @@ export function ShareLink({ slug }: Props) {
       >
         {copied ? "복사했어요!" : "링크 복사"}
       </button>
+      {refreshStatus && <button type="button" onClick={() => router.refresh()} className="w-full px-4 py-2 text-sm font-medium text-blue-600">참여 현황 새로고침</button>}
     </section>
   );
 }

@@ -95,7 +95,7 @@ test('Auth.js creates state/CSRF secure cookies, rejects missing state, expires 
   let external = 0; t.mock.method(globalThis, 'fetch', async () => { external++; throw Error('Network forbidden in offline auth test'); });
   const badCallback = await fixture.handlers.GET(new NextRequest(`${base}/api/auth/callback/kakao?code=offline`));
   assert.match(badCallback.headers.get('location'), /error=/); assert.equal(external, 0);
-  assert.deepEqual(authErrors, [['[auth]', 'InvalidCheck']]);
+  assert.deepEqual(authErrors.map(([tag, value]) => [tag, JSON.parse(value)]), [['[auth]', { type: 'InvalidCheck', locations: [] }]]);
   const raw = fixture.cookie('alice').split('=')[1];
   const signout = await fixture.handlers.POST(new NextRequest(`${base}/api/auth/signout`, { method: 'POST', headers: { cookie: `${cookies}; __Secure-authjs.session-token=${raw}`, 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ csrfToken }) }));
   assert.equal(signout.status, 302); assert.equal(fixture.tokens.has(raw), false);

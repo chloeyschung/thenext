@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import ts from 'typescript';
 import { NextResponse } from 'next/server.js';
 import { addParticipantSchema } from '../src/lib/validation.ts';
+import { privateJson, writeGuard } from '../src/lib/saved-places/http.ts';
 const nativeRequire = createRequire(import.meta.url);
 function load(file, deps = {}, globals = {}) {
   const source = ts.transpileModule(readFileSync(new URL(file, import.meta.url), 'utf8'), {
@@ -30,13 +31,14 @@ function text(node) {
 }
 
 test('join form defaults home/mode, supports separate searchable home and independently editable return mode', async () => {
-  const states = []; let cursor = 0; let sent; let pushed;
+  const states = []; let cursor = 0; let sent;
   const { JoinForm } = load('../src/components/JoinForm.tsx', {
     react: { useState(initial) { const i = cursor++; if (!(i in states)) states[i] = initial; return [states[i], v => { states[i] = v; }]; } },
-    'next/navigation': { useRouter: () => ({ push: path => { pushed = path; } }) },
+    'next/link': { default: 'a' }, '@/components/ShareLink': { ShareLink: 'share' },
+    '@/lib/meetings/recent': { rememberRoom: () => true },
     '@/components/AddressSearchInput': { AddressSearchInput: 'address-search' },
     '@/components/TransportModeToggle': { TransportModeToggle: 'transport-toggle' },
-  }, { fetch: async (_url, options) => { sent = JSON.parse(options.body); return { ok: true }; } });
+  }, { fetch: async (_url, options) => { sent = JSON.parse(options.body); return { ok: true, json: async () => ({ roomName: null, savedToAccount: false }) }; } });
   const render = () => { cursor = 0; return JoinForm({ slug: 'test' }); };
   let tree = render();
   assert.match(text(tree), /귀가지/); assert.match(text(tree), /갈 때 이동수단/); assert.match(text(tree), /돌아올 때 이동수단/);
@@ -47,7 +49,7 @@ test('join form defaults home/mode, supports separate searchable home and indepe
   tree = render();
   await tree.props.onSubmit({ preventDefault() {} });
   assert.equal(sent.homeAddressLabel, '출발'); assert.equal(sent.homeLat, 37.5); assert.equal(sent.returnTransportMode, 'transit');
-  assert.equal(pushed, '/room/test');
+  assert.ok(elements(render()).some(n => n.props.href === '/room/test' && text(n) === '모임으로 가기'));
   // Reset in-flight state by mounting a fresh form, then exercise alternate destination.
   states.length = 0; tree = render();
   nodes().find(n => n.props.type === 'text').props.onChange({ target: { value: '별도' } });
@@ -78,12 +80,12 @@ test('participant POST validates and forwards every home field; legacy request n
   const saved = [];
   const queries = { getRoomBySlug: async () => ({ id: 'r', slug: 'test', name: null, createdAt: new Date() }),
     addParticipant: async input => { saved.push(input); return { ...input, id: 'p' }; }, listParticipants: async () => saved };
-  const deps = { '@/lib/db/queries': queries, '@/lib/validation': { addParticipantSchema }, 'next/server': { NextResponse } };
+  const deps = { '@/auth': { auth: fn => fn }, '@/lib/saved-places/http': { privateJson, writeGuard }, '@/lib/db/queries': queries, '@/lib/validation': { addParticipantSchema }, 'next/server': { NextResponse } };
   const { POST } = load('../src/app/api/rooms/[slug]/participants/route.ts', deps);
   const params = Promise.resolve({ slug: 'test' });
   const base = { name: '검증', addressLabel: '출발', lat: 37.5, lng: 127, transportMode: 'transit' };
   const home = { homeAddressLabel: '귀가', homeLat: 37.6, homeLng: 127.1, returnTransportMode: 'car' };
-  const post = body => POST(new Request('https://local/api', { method: 'POST', body: JSON.stringify(body) }), { params });
+  const post = body => POST(new Request('https://local/api', { method: 'POST', headers: { origin: 'https://local', 'content-type': 'application/json' }, body: JSON.stringify(body) }), { params });
   assert.equal((await post({ ...base, ...home })).status, 201);
   for (const key of Object.keys(home)) assert.equal(saved[0][key], home[key]);
   assert.equal((await post(base)).status, 201); assert.equal(saved[1].homeLat, base.lat);

@@ -29,7 +29,8 @@ export default async function RoomPage({
         </p>
       </header>
 
-      <ShareLink slug={slug} />
+      <p role="status" className="rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-800">{canSeeResults ? "2명 이상 입력했어요. 원할 때 결과를 확인해보세요." : "참여자를 기다리고 있어요. 2명 이상 입력하면 결과를 볼 수 있어요."}</p>
+      <ShareLink slug={slug} refreshStatus />
 
       <section className="space-y-3">
         <h2 className="font-semibold">
@@ -67,6 +68,7 @@ export default async function RoomPage({
         {canSeeResults ? (
           <Link
             href={`/room/${slug}/results`}
+            prefetch={false}
             className="block w-full rounded-lg bg-neutral-900 px-4 py-3 text-center font-medium text-white dark:bg-neutral-100 dark:text-neutral-900"
           >
             결과 보기

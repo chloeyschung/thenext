@@ -1,6 +1,7 @@
 import Kakao from "next-auth/providers/kakao";
 import type { NextAuthConfig } from "next-auth";
 import type { Adapter } from "next-auth/adapters";
+import { safeAuthDiagnostic } from "./diagnostics";
 
 type Environment = Record<string, string | undefined>;
 export function kakaoAvailable(env: Environment = process.env) {
@@ -13,7 +14,7 @@ export function buildAuthConfig(env: Environment, adapter: Adapter): NextAuthCon
     secret: env.AUTH_SECRET,
     basePath: "/api/auth",
     trustHost: true,
-    logger: { error(error) { console.error("[auth]", "type" in error && typeof error.type === "string" ? error.type : "AuthError"); } },
+    logger: { error(error) { console.error("[auth]", JSON.stringify(safeAuthDiagnostic(error))); } },
     session: { strategy: "database", maxAge: 30 * 24 * 60 * 60 },
     pages: { signIn: "/signin", error: "/signin" },
     providers: kakaoAvailable(env) ? [Kakao({

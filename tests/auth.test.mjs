@@ -11,6 +11,19 @@ test('authentication logging never emits provider causes or payload secrets', as
   assert.equal(logged.length, 1);
 });
 
+test('safe callback diagnostics retain allowlisted OAuth cause and stack category without secrets, URLs, payloads or adapter args', async (t) => {
+  const { buildAuthConfig } = await import('../src/lib/auth/config.ts');
+  const logged = []; t.mock.method(console, 'error', (...parts) => logged.push(parts));
+  const logger = buildAuthConfig({}, {}).logger;
+  const secret = 'FAKE-sensitive-token-and-cookie';
+  logger.error({ type: 'CallbackRouteError', message: secret, cause: { provider: 'kakao', args: [secret], response: { access_token: secret }, err: { name: 'ResponseBodyError', code: 'OAUTH_RESPONSE_BODY_ERROR', error: 'invalid_client', message: `server responded with an error: invalid_client https://example.test/?token=${secret}`, stack: `ResponseBodyError: ${secret}\n at callback (file:///app/node_modules/@auth/core/lib/actions/callback/oauth/callback.js:94:15?token=${secret})\n at other (https://example.test/${secret}:1:2)`, cause: { access_token: secret } } } });
+  const result = JSON.stringify(logged);
+  assert.match(result, /CallbackRouteError/); assert.match(result, /ResponseBodyError/); assert.match(result, /OAUTH_RESPONSE_BODY_ERROR/); assert.match(result, /invalid_client/); assert.match(result, /auth-oauth-callback:94:15/);
+  assert.doesNotMatch(result, /FAKE-sensitive|https:|file:|access_token|args|example.test|provider/);
+  logger.error({ type: secret, cause: { err: { name: secret, code: secret, error: secret, message: secret, stack: secret } } });
+  assert.doesNotMatch(JSON.stringify(logged), /FAKE-sensitive/);
+});
+
 test('provider account persistence stores identity only, never OAuth access or refresh tokens', async () => {
   const { identityOnlyAdapter } = await import('../src/lib/auth/adapter.ts');
   let persisted;

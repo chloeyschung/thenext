@@ -46,6 +46,8 @@ test('join selects private saved places independently for departure and home wit
   const { JoinForm } = load('../src/components/JoinForm.tsx', {
     react: { useState(initial) { const i = cursor++; if (!(i in states)) states[i] = initial; return [states[i], v => { states[i] = v; }]; } },
     'next/navigation': { useRouter: () => ({ push() {} }) },
+    'next/link': { default: 'a' }, '@/components/ShareLink': { ShareLink: 'share' },
+    '@/lib/meetings/recent': { rememberRoom: () => true },
     '@/components/AddressSearchInput': { AddressSearchInput: 'address-search' },
     '@/components/TransportModeToggle': { TransportModeToggle: 'transport-toggle' },
   }, { fetch: async (_url, options) => { sent = JSON.parse(options.body); return { ok: true }; } });

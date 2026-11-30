@@ -98,5 +98,12 @@ export const savedLocations = pgTable("saved_locations", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [index("saved_locations_user_idx").on(table.userId)]);
 
+// Private history records only actions performed while signed in. Guest history is never imported.
+export const roomMemberships = pgTable("room_memberships", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  roomId: uuid("room_id").notNull().references(() => rooms.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [primaryKey({ columns: [table.userId, table.roomId] })]);
+
 export type RoomRow = typeof rooms.$inferSelect;
 export type ParticipantRow = typeof participants.$inferSelect;

@@ -1,6 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { ShareLink } from "@/components/ShareLink";
+import { rememberRoom } from "@/lib/meetings/recent";
 import { useState } from "react";
 
 import { AddressSearchInput } from "@/components/AddressSearchInput";
@@ -14,7 +16,7 @@ type Props = {
 };
 
 export function JoinForm({ slug, savedPlaces = [] }: Props) {
-  const router = useRouter();
+  const [submitted, setSubmitted] = useState<"account" | "browser" | "unavailable" | null>(null);
   const [name, setName] = useState("");
   const [place, setPlace] = useState<PlaceSuggestion | null>(null);
   const [mode, setMode] = useState<TransportMode>("transit");
@@ -56,7 +58,9 @@ export function JoinForm({ slug, savedPlaces = [] }: Props) {
         throw new Error(data.message ?? "제출하지 못했어요.");
       }
 
-      router.push(`/room/${slug}`);
+      const data = await response.json();
+      const saved = data.savedToAccount ? "account" : rememberRoom({ slug, name: data.roomName ?? null }) ? "browser" : "unavailable";
+      setSubmitted(saved);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "알 수 없는 오류");
       setIsSubmitting(false);
@@ -73,6 +77,15 @@ export function JoinForm({ slug, savedPlaces = [] }: Props) {
       {savedPlaces.map(saved => <option key={saved.id} value={saved.id}>{saved.label} — {saved.addressLabel}</option>)}
     </select>;
   }
+
+  if (submitted) return <section className="space-y-5">
+    <h2 className="text-xl font-semibold">제출했어요</h2>
+    <p className="text-sm text-slate-600">다른 참여자를 기다리는 동안 화면을 나가도 괜찮아요.</p>
+    <p className="text-sm text-slate-500">{submitted === "account" ? "내 모임에서 언제든 다시 확인할 수 있어요." : submitted === "browser" ? "같은 브라우저의 최근 모임에서 30일 동안 다시 확인할 수 있어요." : "이 브라우저에는 기록을 저장할 수 없어요. 참여 링크를 복사해두세요."}</p>
+    <Link href={`/room/${slug}`} prefetch={false} className="block rounded-xl bg-blue-600 px-4 py-3 text-center font-semibold text-white">모임으로 가기</Link>
+    <ShareLink slug={slug} />
+    <Link href="/meetings" className="block text-center text-sm font-medium text-blue-600">{submitted === "account" ? "내 모임" : "최근 모임"}</Link>
+  </section>;
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
