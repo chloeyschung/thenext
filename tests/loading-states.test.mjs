@@ -3,13 +3,14 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { load, elements, text } from './helpers.mjs';
 
-test('results route streams an accessible skeleton while recommendations are calculated', () => {
+test('results route streams a read-only saved-results loading skeleton, never implies automatic calculation', () => {
   const { default: Loading } = load('../src/app/room/[slug]/results/loading.tsx');
   const tree = Loading();
   const status = elements(tree).find(n => n.props?.role === 'status');
   assert.ok(status, 'loading needs a live status region');
   assert.equal(status.props['aria-busy'], true);
-  assert.match(text(status), /추천 장소를 찾고 있어요/);
+  assert.match(text(status), /저장된 결과를 불러오고 있어요/);
+  assert.doesNotMatch(text(status), /계산하는 중/);
   assert.ok(elements(tree).some(n => n.props?.className?.includes?.('progress-indeterminate')));
   assert.equal(elements(tree).filter(n => n.props?.className?.includes?.('skeleton-card')).length, 3);
   const blocks = elements(tree).filter(n => n.props?.className?.split?.(' ').includes('skeleton'));

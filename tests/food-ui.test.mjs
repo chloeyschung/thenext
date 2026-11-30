@@ -10,7 +10,7 @@ function setup() {
   const deps = {
     '@/lib/midpoint/options': options,
     '@/lib/db/queries': { getRoomBySlug: async () => ({ id: 'r' }), listParticipants: async () => [{ id: 'a' }, { id: 'b' }] },
-    '@/lib/protections/results': { protectedResults: async (_r, _p, o) => { calls.push(o); return { status: 'ready', candidates: [{ id: 'c', etas: [], regionSelection: selection }] }; } },
+    '@/lib/protections/results': { storedResults: async (_r, _p, o) => { calls.push(o); return { status: 'cached', candidates: [{ id: 'c', etas: [], regionSelection: selection }] }; } },
     '@/components/CandidateCard': { CandidateCard: 'card' }, '@/components/KakaoMap': { KakaoMap: 'map' },
     'next/link': { default: 'a' }, 'next/navigation': { notFound: () => {} }, 'next/server': { NextResponse },
   };

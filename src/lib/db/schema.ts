@@ -60,6 +60,14 @@ export const calculationCache = pgTable("calculation_cache", {
   leaseUntil: timestamp("lease_until", { withTimezone: true }),
 });
 
+// Durable condition-specific snapshots. The room-wide lease remains separate above.
+export const savedCalculationResults = pgTable("saved_calculation_results", {
+  roomKey: text("room_key").notNull(),
+  fingerprint: text("fingerprint").notNull(),
+  payload: jsonb("payload").notNull(),
+  computedAt: timestamp("computed_at", { withTimezone: true }).notNull(),
+}, (table) => [primaryKey({ columns: [table.roomKey, table.fingerprint] })]);
+
 // Account data is private and deliberately independent of anonymous rooms.
 export const users = pgTable("app_users", {
   id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),

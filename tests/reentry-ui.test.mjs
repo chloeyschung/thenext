@@ -41,12 +41,27 @@ test('home meeting history is visible, scopes server reads to current account an
     });
     const tree = await MeetingsSection();
     assert.equal(owner, user?.id); assert.equal(tree.props['aria-label'], user ? '내 모임' : '최근 모임');
-    const recent = elements(tree).find(n => n.type === 'recent-rooms'); assert.equal(recent.props.signedIn, Boolean(user));
+    const recent = elements(tree).find(n => n.type === 'recent-rooms');
+    if (user) assert.equal(recent, undefined, 'signed-in views must not mount browser history');
+    else { assert.ok(recent); assert.equal(recent.props.signedIn, false); }
     if (user) {
       const link = elements(tree).find(n => n.props.href === '/room/aB234xyz');
       assert.ok(link); assert.equal(link.props.prefetch, false); assert.match(text(tree), /참여자 기다리는 중/);
       assert.ok(!elements(tree).some(n => n.props.dangerouslySetInnerHTML));
     }
+  }
+});
+
+test('signed-in empty or unavailable account never falls back to browser history', async () => {
+  for (const unavailable of [false, true]) {
+    const { MeetingsSection } = load('../src/components/MeetingsSection.tsx', {
+      '@/auth': { auth: async () => ({ user: { id: 'owner' } }) },
+      '@/lib/meetings/store': { meetingStore: { list: async () => { if (unavailable) throw Error('offline'); return []; } } },
+      '@/components/RecentRooms': { RecentRooms: 'recent-rooms' }, 'next/link': { default: 'a' },
+    });
+    const tree = await MeetingsSection();
+    assert.equal(elements(tree).find(n => n.type === 'recent-rooms'), undefined);
+    assert.match(text(tree), unavailable ? /불러오지 못했어요/ : /로그인한 상태에서/);
   }
 });
 

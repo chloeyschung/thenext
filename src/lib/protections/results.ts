@@ -4,19 +4,38 @@ import type { CandidateOptions, Participant, RankedCandidate } from "@/types/dom
 import { CANDIDATE_POLICY_VERSION, normalizeCandidateOptions } from "../midpoint/options";
 import { RegionSelectionError } from "../midpoint/regions";
 import { computeMidpoint } from "../midpoint/compute";
-import { getTmapCap, protectionStore, type ProtectionStore } from "./store";
+import { getTmapCap, protectionStore, type SavedResult, type ProtectionStore } from "./store";
 import { execution, type Execution } from "./execution";
 
 export type ProtectedResults = {
-  status: "ready" | "cached" | "busy" | "unavailable";
+  status: "ready" | "cached" | "missing" | "busy" | "unavailable";
   candidates: RankedCandidate[];
   message?: string;
+  /** ISO timestamp of the successful calculation, never the visit time. */
+  computedAt?: string;
 };
 
+/** Lookup only: safe for rendering, navigation, prefetch and every GET request. */
+export async function storedResults(
+  room: string,
+  participants: Participant[],
+  options: CandidateOptions & { store?: ProtectionStore } = {},
+): Promise<ProtectedResults> {
+  try {
+    const normalized = normalizeCandidateOptions(options);
+    const fingerprint = calculationFingerprint(participants, process.env.TRANSIT_PROVIDER === "odsay" ? "odsay" : "tmap", normalized);
+    const saved = await (options.store ?? protectionStore).read(room, fingerprint);
+    return saved ? completed("cached", saved, normalized) : { status: "missing", candidates: [], message: "이 조건으로 저장된 결과가 없어요. 계산 버튼을 눌러 시작해 주세요." };
+  } catch {
+    return { status: "unavailable", candidates: [], message: "저장된 결과를 불러올 수 없어요. 새 계산은 실행하지 않았어요." };
+  }
+}
+
+/** Mutating calculation. Call only from a validated explicit POST action. */
 export async function protectedResults(
   room: string,
   participants: Participant[],
-  options: CandidateOptions & { store?: ProtectionStore; compute?: typeof computeMidpoint } = {},
+  options: CandidateOptions & { store?: ProtectionStore; compute?: typeof computeMidpoint; recalculate?: boolean } = {},
 ): Promise<ProtectedResults> {
   const store = options.store ?? protectionStore;
   const compute = options.compute ?? computeMidpoint;
@@ -25,10 +44,15 @@ export async function protectedResults(
   const owner = randomUUID();
   try {
     const cached = await store.read(room, fingerprint);
-    if (cached) return completed("cached", cached, candidateOptions);
+    if (cached && !options.recalculate) return completed("cached", cached, candidateOptions);
     if (!(await store.acquire(room, fingerprint, owner))) {
       const raced = await store.read(room, fingerprint);
-      return raced ? completed("cached", raced, candidateOptions) : busy();
+      return raced && !options.recalculate ? completed("cached", raced, candidateOptions) : busy();
+    }
+    // Another initial action may have completed between our first read and acquisition.
+    if (!options.recalculate) {
+      const raced = await store.read(room, fingerprint);
+      if (raced) return completed("cached", raced, candidateOptions);
     }
     const state: Execution = {
       assertOwner: () => store.isOwner(room, owner), quotaDenied: false, quotaUnavailable: false,
@@ -39,8 +63,9 @@ export async function protectedResults(
       ...(eta.estimated && eta.transportMode === "transit" && (state.quotaDenied || state.quotaUnavailable)
         ? { estimateReason: state.quotaDenied ? "quota" as const : "protection-unavailable" as const } : {}),
     })) }));
-    if (!(await store.publish(room, fingerprint, owner, candidates))) return busy();
-    return completed("ready", candidates, candidateOptions);
+    const saved = { candidates, computedAt: new Date().toISOString() };
+    if (!(await store.publish(room, fingerprint, owner, saved))) return busy();
+    return completed("ready", saved, candidateOptions);
   } catch (error) {
     if (error instanceof RegionSelectionError) return { status: "unavailable", candidates: [], message: error.message };
     return { status: "unavailable", candidates: [], message: "호출량 보호 저장소 또는 계산을 사용할 수 없어요. 잠시 후 다시 시도해 주세요." };
@@ -50,9 +75,10 @@ export async function protectedResults(
   }
 }
 
-function completed(status: "ready" | "cached", candidates: RankedCandidate[], options: CandidateOptions): ProtectedResults {
+function completed(status: "ready" | "cached", saved: SavedResult, options: CandidateOptions): ProtectedResults {
+  const { candidates, computedAt } = saved;
   if (options.kind === "restaurant" && candidates.length === 0) {
-    return { status, candidates, message: "선택한 지역 주변 1km 이내에서 조건에 맞는 식당을 찾지 못했어요. 음식종류를 비우거나 역 주변을 선택해 주세요." };
+    return { status, candidates, computedAt, message: "선택한 지역 주변 1km 이내에서 조건에 맞는 식당을 찾지 못했어요. 음식종류를 비우거나 역 주변을 선택해 주세요." };
   }
   const etas = candidates.flatMap((candidate) => candidate.etas);
   const message = etas.some((eta) => eta.estimateReason === "quota")
@@ -60,7 +86,7 @@ function completed(status: "ready" | "cached", candidates: RankedCandidate[], op
     : etas.some((eta) => eta.estimateReason === "protection-unavailable")
       ? "호출량 보호 상태를 확인할 수 없어 대중교통 조회를 차단하고 추정치로 표시했어요."
       : etas.some((eta) => eta.estimated) ? "일부 시간은 길찾기 조회 실패로 직선거리 추정치예요." : undefined;
-  return { status, candidates, ...(message ? { message } : {}) };
+  return { status, candidates, computedAt, ...(message ? { message } : {}) };
 }
 
 function busy(): ProtectedResults {

@@ -22,6 +22,6 @@ export async function MeetingsSection() {
         </Link></li>)}
       </ul> : <p className="text-sm text-slate-500">로그인한 상태에서 만들거나 참여한 모임이 여기에 보여요.</p>}
     </div>}
-    <RecentRooms signedIn={Boolean(userId)} />
+    {!userId && <RecentRooms signedIn={false} />}
   </section>;
 }

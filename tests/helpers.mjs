@@ -16,7 +16,7 @@ export function load(file, deps = {}, globals = {}) {
 let uiDeps;
 export function sharedUiDeps() {
   if (uiDeps) return uiDeps;
-  uiDeps = { 'next/form': { default: 'form' } };
+  uiDeps = { 'next/form': { default: 'form' }, '@/components/CalculateResults': { CalculateResults: 'calculate-results' } };
   uiDeps['@/components/Spinner'] = load('../src/components/Spinner.tsx');
   return uiDeps;
 }

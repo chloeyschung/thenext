@@ -1,73 +1,71 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { runInNewContext } from 'node:vm';
 import { test } from 'node:test';
-import ts from 'typescript';
+import { load, text } from './helpers.mjs';
 import { NextResponse } from 'next/server.js';
-import { protectedResults } from '../src/lib/protections/results.ts';
+import * as results from '../src/lib/protections/results.ts';
 import * as candidateOptions from '../src/lib/midpoint/options.ts';
-import { sharedUiDeps } from './helpers.mjs';
-
-const nativeRequire = createRequire(import.meta.url);
-// Execute actual route/page bodies with offline module dependencies and TSX transpilation.
-function load(file, deps) {
-  const source = ts.transpileModule(readFileSync(new URL(file, import.meta.url), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const exports = {};
-  const resolved = { ...sharedUiDeps(), ...deps };
-  runInNewContext(source, { exports, URL, require: (id) => id in resolved ? resolved[id] : nativeRequire(id) });
-  return exports;
-}
+import { privateJson, writeGuard } from '../src/lib/saved-places/http.ts';
 const people = [
   { id: 'a', name: 'A', addressLabel: 'x', lat: 37, lng: 127, transportMode: 'car' },
   { id: 'b', name: 'B', addressLabel: 'y', lat: 38, lng: 128, transportMode: 'transit' },
 ];
-
-test('API and server page execute the same protected pipeline; cached estimates and busy/DB errors surface', async () => {
-  let cache = null;
-  let owner = null;
-  let computations = 0;
-  let busy = false;
-  let down = false;
+const params = Promise.resolve({ slug: 'room' });
+function setup() {
+  let cache = null; let down = false; let computations = 0; let writes = 0; let missingRoom = false; let count = 2;
   const store = {
-    async read() { if (down) throw Error('offline DB failure'); return cache; },
-    async acquire(_r, _f, token) { if (busy) return false; owner = token; return true; },
-    async isOwner(_r, token) { return token === owner; },
-    async publish(_r, _f, token, data) { if (token !== owner) return false; cache = data; return true; },
-    async release() { owner = null; },
+    async read() { if (down) throw Error('DB'); return cache; },
+    async acquire() { writes++; return true; }, async isOwner() { return true; },
+    async publish(_r, _f, _o, value) { writes++; cache = value; return true; }, async release() { writes++; },
   };
-  const compute = async () => { computations++; return [{ name: '역', lat: 37, lng: 127, source: 'station', etas: [{ participantId: 'b', participantName: 'B', transportMode: 'transit', minutes: 30, estimated: true, estimateReason: 'quota' }], maxMinutes: 30, totalMinutes: 30 }]; };
   const deps = {
     '@/lib/midpoint/options': candidateOptions,
-    '@/lib/midpoint/compute': { computeMidpoint: () => { throw Error('Unprotected pipeline invoked'); } },
-    '@/lib/db/queries': { getRoomBySlug: async () => ({ id: 'shared-room' }), listParticipants: async () => people },
-    '@/lib/protections/results': { protectedResults: (room, participants, options) => protectedResults(room, participants, { ...options, store, compute }) },
-    '@/components/CandidateCard': { CandidateCard: 'candidate-card' },
-    '@/components/KakaoMap': { KakaoMap: 'kakao-map' },
-    'next/link': { default: 'a' },
-    'next/navigation': { notFound: () => { throw Error('404'); } },
-    'next/server': { NextResponse },
+    '@/lib/db/queries': { getRoomBySlug: async () => missingRoom ? null : ({ id: 'shared-room' }), listParticipants: async () => people.slice(0, count) },
+    '@/lib/protections/results': {
+      storedResults: (r,p,o) => results.storedResults(r,p,{...o,store}),
+      protectedResults: (r,p,o) => results.protectedResults(r,p,{...o,store,compute: async () => { computations++; return []; }}),
+    },
+    '@/lib/saved-places/http': { privateJson, writeGuard },
+    '@/components/CalculateResults': { CalculateResults: 'calculate-results' },
+    '@/components/CandidateCard': { CandidateCard: 'card' }, '@/components/KakaoMap': { KakaoMap: 'map' },
+    'next/link': { default: 'a' }, 'next/navigation': { notFound: () => { throw Error('404'); } }, 'next/server': { NextResponse },
   };
-  const route = load('../src/app/api/rooms/[slug]/results/route.ts', deps);
-  const page = load('../src/app/room/[slug]/results/page.tsx', deps);
-  const params = Promise.resolve({ slug: 'room' });
-  const response = await route.GET(new Request('http://localhost/api'), { params });
-  assert.equal(response.status, 200);
-  const data = await response.json();
-  assert.equal(data.status, 'ready');
-  assert.match(data.message, /호출.*한도/);
-  assert.equal(data.candidates[0].etas[0].estimated, true);
-  assert.equal(data.candidates[0].etas[0].estimateReason, 'quota');
-  const tree = await page.default({ params });
-  assert.match(JSON.stringify(tree), /호출.*한도/);
-  assert.equal(computations, 1, 'page must use the API-populated shared cache');
-  cache = null; busy = true;
-  assert.equal((await route.GET(new Request('http://localhost/api'), { params })).status, 409);
-  assert.match(JSON.stringify(await page.default({ params })), /계산 중/);
-  down = true;
-  assert.equal((await route.GET(new Request('http://localhost/api'), { params })).status, 503);
-  assert.match(JSON.stringify(await page.default({ params })), /사용할 수 없/);
-  assert.equal(computations, 1);
+  return { route: load('../src/app/api/rooms/[slug]/results/route.ts', deps), page: load('../src/app/room/[slug]/results/page.tsx', deps).default,
+    counts: () => ({ computations, writes }), setDown: () => { down = true; }, setMissing: () => { missingRoom = true; }, setCount: n => { count = n; } };
+}
+
+test('GET API and server page never compute/write even missing, expired, prefetch, or refresh flags', async () => {
+  const f = setup();
+  for (const query of ['', '?refresh=1', '?recalculate=true', '?kind=station&refresh=1']) {
+    const response = await f.route.GET(new Request('https://local/api'+query, { headers: { 'next-router-prefetch': '1' } }), { params });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).status, 'missing');
+    assert.match(response.headers.get('cache-control'), /no-store/);
+    assert.match(text(await f.page({ params, searchParams: Promise.resolve({ refresh: '1' }) })), /保存|저장된 결과/);
+  }
+  assert.deepEqual(f.counts(), { computations: 0, writes: 0 });
+  f.setDown();
+  assert.equal((await f.route.GET(new Request('https://local/api'), { params })).status, 503);
+  assert.match(text(await f.page({ params })), /불러올 수 없/);
+  assert.deepEqual(f.counts(), { computations: 0, writes: 0 });
+});
+
+test('POST calculation requires explicit intent, same-origin JSON, bounded valid options; guest slug access is retained', async () => {
+  const f = setup();
+  const post = (body, headers = { origin: 'https://local', 'content-type': 'application/json' }) => f.route.POST(new Request('https://local/api', { method: 'POST', headers, body: typeof body === 'string' ? body : JSON.stringify(body) }), { params });
+  assert.equal(typeof f.route.POST, 'function');
+  assert.equal((await post({ action: 'calculate' }, { origin: 'https://evil', 'content-type': 'application/json' })).status, 403);
+  assert.equal((await post({ action: 'calculate' }, { 'content-type': 'application/json' })).status, 403);
+  assert.equal((await post({ action: 'calculate' }, { origin: 'https://local', 'content-type': 'text/plain' })).status, 415);
+  for (const body of [{}, { action: 'refresh' }, { action: 'calculate', kind: 'cafe' }, { action: 'calculate', food: ['a','b'] }, { action: 'calculate', food: 'a'.repeat(41) }, { action: 'calculate', kind: 'station', food: '한식' }, { action: 'calculate', owner: 'forged' }, 'invalid', ' '.repeat(9000)]) {
+    assert.equal((await post(body)).status, 400);
+  }
+  assert.deepEqual(f.counts(), { computations: 0, writes: 0 });
+  const first = await post({ action: 'calculate', kind: 'restaurant', food: ' 한식 ' });
+  assert.equal(first.status, 200); assert.equal((await first.json()).status, 'ready');
+  await post({ action: 'calculate' }); assert.equal(f.counts().computations, 1);
+  await post({ action: 'recalculate' }); assert.equal(f.counts().computations, 2);
+  await f.route.GET(new Request('https://local/api?refresh=1'), { params }); await f.page({ params });
+  assert.equal(f.counts().computations, 2);
+  f.setCount(1); assert.equal((await post({ action: 'calculate' })).status, 409);
+  f.setMissing(); assert.equal((await post({ action: 'calculate' })).status, 404);
 });

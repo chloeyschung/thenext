@@ -2,6 +2,17 @@
 
 > 이 프로젝트를 넘겨받는 **AI 에이전트**를 위한 문서. 작성 시점: 2026-10-26
 
+## 최신 변경: 명시적 계산 + 조건별 영구 결과 (2026-11-30)
+
+**이 절이 아래의 GET 자동 계산/10분 캐시 설명보다 우선한다.**
+
+- 결과 페이지/API GET은 저장 결과 조회만 한다. 결과 없음·10분 경과·prefetch·refresh/recalculate query도 경로/장소 계산과 lease/quota 쓰기를 시작하지 않는다.
+- 같은 Origin의 제한된 JSON POST `action=calculate|recalculate`만 기존 보호 파이프라인을 호출한다. 최초 계산 CTA, 재계산 확인/호출량 경고, 중복 클릭 방지와 spinner. 음식조건 폼은 저장 결과 조회만 한다.
+- `saved_calculation_results`의 `(room_key,fingerprint)` PK로 참여자·왕복·종류·음식·제공자/정책/예산별 결과와 실제 `computed_at`을 영구 보존한다. 방별 기존 lease와 quota는 별개이며 유지한다. 실패한 재계산은 이전 결과를 지우지 않는다.
+- `scripts/saved-results.sql`은 additive/idempotent. `install-saved-results.mjs`는 명시적 opt-in과 운영 행 전후 비교를 제공한다. 사용자 후속 승인으로 실제 DB에 적용했고 기존 payload 6개를 시간 복원해 이관, 원본 cache 6행과 quota 불변을 확인했다. 자격증명/환경변수 변경 없음.
+- 로그인한 내 모임은 서버 계정 기록만 표시한다(빈 목록/오류에도 브라우저 기록 미표시). 손님은 브라우저 기록을 유지한다.
+- 검증: `npm test` 112/112, `npx tsc --noEmit`, lint 0 warnings, production build. 실제 PostgreSQL PGlite로 운영 store SQL/이관/소유권 fencing/실패 원자성/8회 예약 26개 검증. 추가 유료 API 호출 0회. 상세 범위: `docs/explicit-calculation-verification-2026-11-30.md`.
+
 ## 최신 변경: 카카오 계정과 비공개 장소 (2026-11-30)
 
 - Auth.js 공식 Next.js App Router `handlers/auth/signIn/signOut` + Drizzle DB session. `state` 검사, 라이브러리 CSRF/보안 쿠키, 이메일 자동 연결 금지. OAuth token은 저장하지 않는다.

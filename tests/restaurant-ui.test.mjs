@@ -11,7 +11,7 @@ function entrypoints() {
   const deps = {
     '@/lib/midpoint/options': options,
     '@/lib/db/queries': { getRoomBySlug: async () => ({ id: 'r' }), listParticipants: async () => [{ id: 'a' }, { id: 'b' }] },
-    '@/lib/protections/results': { protectedResults: async (_r, _p, o) => { calls.push(o); return { status: 'ready', candidates: [] }; } },
+    '@/lib/protections/results': { storedResults: async (_r, _p, o) => { calls.push(o); return { status: 'cached', candidates: [] }; } },
     '@/components/CandidateCard': { CandidateCard: 'card' }, '@/components/KakaoMap': { KakaoMap: 'map' },
     'next/link': { default: 'a' }, 'next/navigation': { notFound: () => { throw Error('404'); } },
     'next/server': { NextResponse },

@@ -18,20 +18,21 @@ test('fingerprint includes exact identities, origins, modes, labels and provider
 
 function memoryStore() {
   let row;
+  const saved = new Map();
   let now = 0;
   return {
     advance(ms) { now += ms; },
     async reserve() { return true; },
-    async read(room, fp) { return row?.room === room && row.fp === fp && row.until > now ? row.value : null; },
+    async read(room, fp) { return saved.get(room + fp) ?? null; },
     async acquire(room, fp, owner) {
       if (row?.owner && row.lease > now) return false;
-      if (await this.read(room, fp)) return false;
+
       row = { room, owner, lease: now + 180000 }; return true;
     },
     async isOwner(room, owner) { return row?.room === room && row.owner === owner && row.lease > now + 10000; },
     async publish(room, fp, owner, value) {
       if (row?.room !== room || row.owner !== owner || row.lease <= now) return false;
-      row = { room, fp, value, until: now + 600000 }; return true;
+      saved.set(room + fp, value); row.owner = null; return true;
     },
     async release(room, owner) { if (row?.room === room && row.owner === owner) row.owner = null; },
   };
@@ -39,7 +40,7 @@ function memoryStore() {
 
 const result = [{ name: 'station', lat: 37, lng: 127, source: 'station', etas: [{ participantId: 'a', participantName: 'A', transportMode: 'transit', minutes: 20, estimated: false }], maxMinutes: 20, totalMinutes: 20 }];
 
-test('shared pipeline cache prevents all repeated computation; exact changes and TTL invalidate', async () => {
+test('shared durable results prevent repeated computation; exact changes separate stored results', async () => {
   const { protectedResults } = await import('../src/lib/protections/results.ts');
   const store = memoryStore();
   let computations = 0;
@@ -52,7 +53,7 @@ test('shared pipeline cache prevents all repeated computation; exact changes and
   assert.equal(computations, 2);
   store.advance(600001);
   await get([{ ...people[0], lat: 37.1 }, people[1]]);
-  assert.equal(computations, 3);
+  assert.equal(computations, 2);
 });
 
 test('same-room concurrent computation returns busy immediately, even with changed participants', async () => {
