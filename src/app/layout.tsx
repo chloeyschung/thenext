@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { SiteHeader } from "@/components/SiteHeader";
+import { BottomNav } from "@/components/BottomNav";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -14,7 +15,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="ko"
       className="h-full antialiased"
     >
-      <body className="min-h-full flex flex-col"><SiteHeader />{children}<footer className="px-5 py-6 text-center text-xs text-slate-400">함께 정하는 다음 만남, thenext.</footer></body>
+      <body className="min-h-full flex flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] sm:pb-0"><SiteHeader />{children}<footer className="px-5 py-6 text-center text-xs text-slate-400">함께 정하는 다음 만남, thenext.</footer><BottomNav /></body>
     </html>
   );
 }

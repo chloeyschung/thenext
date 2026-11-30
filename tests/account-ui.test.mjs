@@ -2,14 +2,15 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { load, elements, text } from './helpers.mjs';
 
-test('account page redirects anonymous visitors and loads only current account places', async () => {
+test('nested places page redirects anonymous visitors and loads only current account places', async () => {
   let owner;
   const deps = { '@/auth': { auth: async () => null }, 'next/navigation': { redirect: path => { throw Error(path); } },
     '@/lib/saved-places/store': { savedPlaceStore: { list: async id => { owner = id; return []; } } }, '@/components/SavedPlacesManager': { SavedPlacesManager: 'saved-manager' } };
-  await assert.rejects(load('../src/app/account/page.tsx', deps).default(), /signin/);
+  deps['next/link'] = { default: 'a' };
+  await assert.rejects(load('../src/app/account/places/page.tsx', deps).default(), /signin\?callbackUrl=\/account\/places/);
   assert.equal(owner, undefined);
   deps['@/auth'].auth = async () => ({ user: { id: 'owner', name: '검증' } });
-  const tree = await load('../src/app/account/page.tsx', deps).default();
+  const tree = await load('../src/app/account/places/page.tsx', deps).default();
   assert.equal(owner, 'owner'); assert.match(text(tree), /내 장소/);
 });
 

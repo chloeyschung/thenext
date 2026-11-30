@@ -36,7 +36,7 @@ export function CreateRoomForm() {
   }
 
   return (
-    <section className="space-y-8">
+    <section id="create-meeting" className="scroll-mt-6 space-y-8">
       <div className="space-y-3">
         <p className="text-sm font-semibold text-blue-600">우리의 다음 만남</p>
         <h1 className="text-4xl font-bold leading-tight tracking-tight">어디서 만나면<br />모두 편할까요?</h1>

@@ -4,11 +4,11 @@ import { auth, signIn } from "@/auth";
 import { kakaoAvailable } from "@/lib/auth/config";
 
 export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string; callbackUrl?: string }> }) {
-  if ((await auth())?.user?.id) redirect("/account");
   const params = await searchParams;
   const available = kakaoAvailable();
   const callback = params.callbackUrl;
-  const redirectTo = callback?.startsWith("/") && !callback.startsWith("//") && !callback.includes("\\") ? callback : "/account";
+  const redirectTo = callback?.startsWith("/") && !callback.startsWith("//") && !/[\\\u0000-\u0020\u007f]/.test(callback) ? callback : "/";
+  if ((await auth())?.user?.id) redirect(redirectTo);
   return <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-6 px-6 py-16">
     <div className="space-y-3"><p className="text-sm font-semibold text-blue-600">다음 만남은 더 가볍게</p><h1 className="text-3xl font-bold tracking-tight">반가워요</h1><p className="text-sm leading-6 text-slate-500">자주 가는 장소를 나만의 목록에 저장하고,<br />모임에 참여할 때 바로 골라보세요.</p></div>
     <form action={async () => { "use server"; if (!kakaoAvailable()) return; await signIn("kakao", { redirectTo }); }}>
