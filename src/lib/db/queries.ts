@@ -30,6 +30,7 @@ export async function listParticipants(roomId: string): Promise<Participant[]> {
 }
 
 export async function addParticipant(input: {
+  participationSource?: "self" | "manual";
   roomId: string;
   name: string;
   addressLabel: string;
@@ -49,6 +50,7 @@ export function toParticipant(row: ParticipantRow): Participant {
   return {
     id: row.id,
     name: row.name,
+    isMember: Boolean(row.participantUserId),
     addressLabel: row.addressLabel,
     lat: row.lat,
     lng: row.lng,

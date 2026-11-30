@@ -30,6 +30,15 @@ test('real session wrapper records creator/joiner only from session, anonymous s
   assert.equal((await response.json()).roomName, '금요일');
   await join(auth.request(null, '/api/rooms/aB234xyz/participants', 'POST', input), ctx); assert.equal(actions[2].userId, undefined);
   await join(auth.request('forged', '/api/rooms/aB234xyz/participants', 'POST', input), ctx); assert.equal(actions[3].userId, undefined);
+  for (const user of ['alice', null, 'forged']) {
+    response = await join(auth.request(user, '/api/rooms/aB234xyz/participants', 'POST', { ...input, participationSource: 'manual', participantUserId: 'bob', isMember: true }), ctx);
+    assert.equal(response.status, 201);
+    const action = actions.at(-1);
+    assert.equal(action.userId, user === 'alice' ? 'alice' : undefined);
+    assert.equal(action.input.participationSource, 'manual');
+    assert.equal(action.input.participantUserId, undefined); assert.equal(action.input.isMember, undefined);
+  }
+  assert.equal((await join(auth.request('alice', '/api/rooms/aB234xyz/participants', 'POST', { ...input, participationSource: 'forged' }), ctx)).status, 400);
   const before = actions.length;
   assert.equal((await create(auth.request('alice', '/api/rooms', 'POST', { name: 'bad' }, 'https://evil.example'), {})).status, 403);
   assert.equal((await join(auth.request('alice', '/api/rooms/aB234xyz/participants', 'POST', input, 'https://evil.example'), ctx)).status, 403);

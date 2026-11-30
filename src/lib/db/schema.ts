@@ -29,6 +29,8 @@ export const participants = pgTable(
       .notNull()
       .references(() => rooms.id, { onDelete: "cascade" }),
     name: varchar("name", { length: 50 }).notNull(),
+    // Only authenticated self participation; historical/manual rows remain unclaimed.
+    participantUserId: text("participant_user_id").references(() => users.id, { onDelete: "set null" }),
     /** 카카오에서 받아온 장소명 그대로 저장 (사용자가 고른 표현을 보존) */
     addressLabel: varchar("address_label", { length: 200 }).notNull(),
     lat: doublePrecision("lat").notNull(),

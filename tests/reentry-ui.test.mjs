@@ -68,7 +68,7 @@ test('signed-in empty or unavailable account never falls back to browser history
 test('successful pending submission saves the actual room before leaving and offers explicit room and share links', async () => {
   const states = []; let cursor = 0; let remembered;
   const { JoinForm } = load('../src/components/JoinForm.tsx', {
-    react: { useState(initial) { const i = cursor++; if (!(i in states)) states[i] = initial; return [states[i], v => { states[i] = v; }]; } },
+    react: { useRef: () => ({ current: false }), useState(initial) { const i = cursor++; if (!(i in states)) states[i] = initial; return [states[i], v => { states[i] = v; }]; } },
     'next/navigation': { useRouter: () => ({ push() {} }) }, 'next/link': { default: 'a' },
     '@/components/AddressSearchInput': { AddressSearchInput: 'address-search' },
     '@/components/TransportModeToggle': { TransportModeToggle: 'transport-toggle' },

@@ -4,7 +4,7 @@ import { db } from "../db/client";
 import { participants, roomMemberships, rooms, savedCalculationResults } from "../db/schema";
 import { generateSlug } from "../slug";
 
-type ParticipantInput = Omit<typeof participants.$inferInsert, "id" | "createdAt">;
+type ParticipantInput = Omit<typeof participants.$inferInsert, "id" | "createdAt" | "participantUserId"> & { participationSource?: "self" | "manual" };
 export function createMeetingStore(database: typeof db) {
   return {
     async create(name: string | null, userId?: string) {
@@ -24,7 +24,8 @@ export function createMeetingStore(database: typeof db) {
     },
     async join(input: ParticipantInput, userId?: string) {
       return database.transaction(async tx => {
-        const [row] = await tx.insert(participants).values(input).returning();
+        const { participationSource = "self", ...fields } = input;
+        const [row] = await tx.insert(participants).values({ ...fields, participantUserId: participationSource === "self" && userId ? userId : null }).returning();
         if (userId) await tx.insert(roomMemberships).values({ userId, roomId: input.roomId }).onConflictDoNothing();
         return row;
       });

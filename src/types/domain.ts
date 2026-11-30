@@ -14,6 +14,7 @@ export type PlaceSuggestion = LatLng & {
 };
 
 export type Participant = {
+  isMember?: boolean;
   id: string;
   name: string;
   addressLabel: string;

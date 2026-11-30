@@ -52,6 +52,16 @@ try {
       assert.equal(history.status, 200); const meetings = (await history.json()).meetings;
       assert.equal(meetings.length, 1); assert.equal(meetings[0].slug, created.slug); assert.equal(meetings[0].participantCount, 2);
       assert.equal((await list(request(null, '/api/account/meetings'), {})).status, 401);
+      const selfRows = await client.query('SELECT participant_user_id FROM participants WHERE room_id=$1', [room.id]);
+      assert.ok(selfRows.rows.every(row => row.participant_user_id === userIds[0]));
+      const manualResponse = await join(request(1, `/api/rooms/${created.slug}/participants`, 'POST', { ...input, participationSource: 'manual', participantUserId: userIds[0], isMember: true }), context);
+      assert.equal(manualResponse.status, 201);
+      const manualId = (await manualResponse.json()).id;
+      assert.equal((await client.query('SELECT participant_user_id FROM participants WHERE id=$1', [manualId])).rows[0].participant_user_id, null);
+      assert.ok((await store.list(userIds[1])).some(row => row.slug === created.slug));
+      const guestResponse = await join(request(null, `/api/rooms/${created.slug}/participants`, 'POST', { ...input, participantUserId: userIds[0] }), context);
+      assert.equal(guestResponse.status, 201);
+      assert.equal((await client.query('SELECT participant_user_id FROM participants WHERE id=$1', [(await guestResponse.json()).id])).rows[0].participant_user_id, null);
       const countBefore = (await client.query('SELECT count(*)::integer n FROM participants WHERE room_id=$1', [room.id])).rows[0].n;
       await assert.rejects(store.join({ roomId: room.id, name: 'rollback', addressLabel: '합성', lat: 37.5, lng: 127, transportMode: 'transit' }, randomUUID()));
       assert.equal((await client.query('SELECT count(*)::integer n FROM participants WHERE room_id=$1', [room.id])).rows[0].n, countBefore);

@@ -10,7 +10,7 @@ test('return inputs default to origin/mode and reject partial or invalid destina
   assert.equal(parsed.homeLng, legacy.lng);
   assert.equal(parsed.returnTransportMode, legacy.transportMode);
   const home = { homeAddressLabel: '귀가', homeLat: 37.6, homeLng: 127.1, returnTransportMode: 'car' };
-  assert.deepEqual(addParticipantSchema.parse({ ...legacy, ...home }), { ...legacy, ...home });
+  assert.deepEqual(addParticipantSchema.parse({ ...legacy, ...home }), { ...legacy, ...home, participationSource: 'self' });
   for (const patch of [{ homeLat: 37.6 }, { homeAddressLabel: ' ' }, { ...home, homeLat: 90 }, { ...home, homeLng: 0 }, { returnTransportMode: 'walk' }, { ...home, homeLng: null }]) {
     assert.equal(addParticipantSchema.safeParse({ ...legacy, ...patch }).success, false);
   }

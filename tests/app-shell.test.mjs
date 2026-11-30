@@ -25,6 +25,7 @@ test('persistent tabs pair decorative line icons with readable labels and exact 
 
 test('invited join is focused and suppresses persistent tabs without hiding room navigation', () => {
   assert.equal(nav('/room/aB234xyz/join'), null);
+  assert.equal(nav('/room/aB234xyz/add'), null);
   assert.equal(elements(nav('/room/aB234xyz')).filter(n => n.type === 'a').length, 3);
 });
 

@@ -1,53 +1,59 @@
 "use client";
 
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 
-type Props = {
-  slug: string;
-  refreshStatus?: boolean;
-};
-
-/** origin 은 브라우저에만 있는 값이라, 하이드레이션 불일치 없이 읽으려면 외부 스토어로 다룬다. */
+type Props = { slug: string; refreshStatus?: boolean };
 const subscribeToNothing = () => () => {};
 
 export function ShareLink({ slug, refreshStatus = false }: Props) {
   const router = useRouter();
-  const [copied, setCopied] = useState(false);
-
-  // 배포 도메인을 하드코딩하지 않기 위해 브라우저에서 현재 origin 을 읽는다.
+  const lock = useRef(false);
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState("");
+  const [manualCopy, setManualCopy] = useState(false);
   const url = useSyncExternalStore(
     subscribeToNothing,
     useCallback(() => `${window.location.origin}/room/${slug}/join`, [slug]),
     () => "",
   );
 
-
-  async function handleCopy() {
+  async function handleShare() {
+    if (!url || lock.current) return;
+    lock.current = true;
+    setPending(true);
+    setMessage("");
+    setManualCopy(false);
     try {
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: "모임에 참여해주세요", url });
+          setMessage("참여 링크를 공유했어요.");
+          return;
+        } catch (error) {
+          if (error && typeof error === "object" && "name" in error && error.name === "AbortError") return;
+        }
+      }
       await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setMessage("참여 링크를 복사했어요.");
     } catch {
-      // 클립보드 권한이 없으면 사용자가 아래 주소를 직접 복사할 수 있다.
+      setManualCopy(true);
+      setMessage("링크를 직접 복사해주세요.");
+    } finally {
+      lock.current = false;
+      setPending(false);
     }
   }
 
   return (
-    <section className="space-y-2 rounded-lg border border-neutral-300 p-4 dark:border-neutral-700">
-      <h2 className="text-sm font-medium">참여 링크</h2>
-      <p className="break-all rounded bg-neutral-100 px-3 py-2 text-sm text-neutral-700 dark:bg-neutral-900 dark:text-neutral-300">
-        {url || "링크 생성 중..."}
-      </p>
-      <button
-        type="button"
-        onClick={handleCopy}
-        disabled={!url}
-        className="w-full rounded-lg border border-neutral-300 px-4 py-2 text-sm font-medium disabled:opacity-60 dark:border-neutral-700"
-      >
-        {copied ? "복사했어요!" : "링크 복사"}
+    <section aria-label="참여 링크" className="space-y-2">
+      <button type="button" onClick={handleShare} disabled={!url || pending} aria-busy={pending} className="secondary-button w-full gap-2 disabled:opacity-60">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 16V3m-5 5 5-5 5 5M5 13v7h14v-7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        {pending ? "공유 중" : "참여 링크 공유"}
       </button>
-      {refreshStatus && <button type="button" onClick={() => router.refresh()} className="w-full px-4 py-2 text-sm font-medium text-blue-600">참여 현황 새로고침</button>}
+      {message && <p role="status" className="text-sm text-slate-600">{message}</p>}
+      {manualCopy && <input aria-label="참여 링크 직접 복사" readOnly value={url} onFocus={event => event.currentTarget.select()} className="app-input w-full text-sm" />}
+      {refreshStatus && <button type="button" onClick={() => router.refresh()} className="w-full px-4 py-2 text-sm font-medium text-slate-500">참여 현황 새로고침</button>}
     </section>
   );
 }

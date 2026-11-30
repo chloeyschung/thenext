@@ -37,7 +37,7 @@ function text(node) {
 test('join form defaults home/mode, supports separate searchable home and independently editable return mode', async () => {
   const states = []; let cursor = 0; let sent;
   const { JoinForm } = load('../src/components/JoinForm.tsx', {
-    react: { useState(initial) { const i = cursor++; if (!(i in states)) states[i] = initial; return [states[i], v => { states[i] = v; }]; } },
+    react: { useRef: () => ({ current: false }), useState(initial) { const i = cursor++; if (!(i in states)) states[i] = initial; return [states[i], v => { states[i] = v; }]; } },
     'next/link': { default: 'a' }, '@/components/ShareLink': { ShareLink: 'share' },
     '@/lib/meetings/recent': { rememberRoom: () => true },
     '@/components/AddressSearchInput': { AddressSearchInput: 'address-search' },

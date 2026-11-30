@@ -19,13 +19,13 @@ export default async function RoomPage({
   const canSeeResults = participants.length >= 2;
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-8 px-6 py-12">
+    <main className="app-page room-page">
       <header className="space-y-2">
         <h1 className="text-2xl font-bold tracking-tight">
           {room.name ?? "모임 중간지점 찾기"}
         </h1>
         <p className="text-sm text-neutral-600 dark:text-neutral-400">
-          아래 링크를 공유하고, 각자 출발지·귀가지와 갈 때·돌아올 때 이동수단을 입력해주세요.
+          참여 링크를 보내 각자 오가는 장소를 입력해보세요.
         </p>
       </header>
 
@@ -33,24 +33,24 @@ export default async function RoomPage({
       <ShareLink slug={slug} refreshStatus />
 
       <section className="space-y-3">
-        <h2 className="font-semibold">
+        <div className="flex items-center gap-2"><h2 className="font-semibold">
           참여자 <span className="text-neutral-500">{participants.length}명</span>
-        </h2>
+        </h2><Link href={`/room/${slug}/add`} prefetch={false} aria-label="참여자 추가" title="참여자 추가" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl text-blue-600 hover:bg-blue-50"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14M5 12h14" strokeLinecap="round" /></svg></Link></div>
 
         {participants.length === 0 ? (
           <p className="rounded-lg border border-dashed border-neutral-300 px-4 py-6 text-center text-sm text-neutral-500 dark:border-neutral-700">
             아직 아무도 입력하지 않았어요.
           </p>
         ) : (
-          <ul className="divide-y divide-neutral-200 rounded-lg border border-neutral-300 dark:divide-neutral-800 dark:border-neutral-700">
+          <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
             {participants.map((participant) => (
               <li
                 key={participant.id}
                 className="space-y-1 px-4 py-3 text-sm"
               >
-                <span className="font-medium">{participant.name}</span>
-                <p className="break-words text-neutral-500">갈 때 · {participant.transportMode === "car" ? "자동차" : "대중교통"} · {participant.addressLabel}</p>
-                <p className="break-words text-neutral-500">돌아올 때 · {(participant.returnTransportMode ?? participant.transportMode) === "car" ? "자동차" : "대중교통"} · {participant.homeAddressLabel ?? participant.addressLabel}</p>
+                <div className="flex items-center gap-2"><span className="break-all font-semibold">{participant.name}</span>{participant.isMember === true && <span aria-label="로그인한 멤버" className="shrink-0 rounded-md bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700">회원</span>}</div>
+                <p className="break-words text-slate-500"><span className="mr-2 text-xs">갈 때 {participant.transportMode === "car" ? "자동차" : "대중교통"}</span>{participant.addressLabel}</p>
+                <p className="break-words text-slate-500"><span className="mr-2 text-xs">돌아올 때 {(participant.returnTransportMode ?? participant.transportMode) === "car" ? "자동차" : "대중교통"}</span>{participant.homeAddressLabel ?? participant.addressLabel}</p>
               </li>
             ))}
           </ul>
@@ -58,18 +58,12 @@ export default async function RoomPage({
       </section>
 
       <div className="space-y-3">
-        <Link
-          href={`/room/${slug}/join`}
-          className="block w-full rounded-lg border border-neutral-900 px-4 py-3 text-center font-medium dark:border-neutral-100"
-        >
-          나도 출발지·귀가지 입력하기
-        </Link>
 
         {canSeeResults ? (
           <Link
             href={`/room/${slug}/results`}
             prefetch={false}
-            className="block w-full rounded-lg bg-neutral-900 px-4 py-3 text-center font-medium text-white dark:bg-neutral-100 dark:text-neutral-900"
+            className="primary-button w-full"
           >
             결과 보기
           </Link>

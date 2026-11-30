@@ -5,6 +5,7 @@ export const createRoomSchema = z.object({
 });
 
 export const addParticipantSchema = z.object({
+  participationSource: z.enum(["self", "manual"]).default("self"),
   name: z.string().trim().min(1, "이름을 입력해주세요.").max(50),
   addressLabel: z.string().trim().min(1, "출발지를 선택해주세요.").max(200),
   // 한반도 주변 범위. 좌표를 뒤바꿔 보내는 실수를 조기에 잡는다.

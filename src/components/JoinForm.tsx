@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ShareLink } from "@/components/ShareLink";
 import { Spinner } from "@/components/Spinner";
 import { rememberRoom } from "@/lib/meetings/recent";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { AddressSearchInput } from "@/components/AddressSearchInput";
 import { TransportModeToggle } from "@/components/TransportModeToggle";
@@ -14,9 +14,10 @@ import type { PlaceSuggestion, TransportMode } from "@/types/domain";
 type Props = {
   slug: string;
   savedPlaces?: SavedPlace[];
+  participationSource?: "self" | "manual";
 };
 
-export function JoinForm({ slug, savedPlaces = [] }: Props) {
+export function JoinForm({ slug, savedPlaces = [], participationSource = "self" }: Props) {
   const [submitted, setSubmitted] = useState<"account" | "browser" | "unavailable" | null>(null);
   const [name, setName] = useState("");
   const [place, setPlace] = useState<PlaceSuggestion | null>(null);
@@ -26,14 +27,17 @@ export function JoinForm({ slug, savedPlaces = [] }: Props) {
   const [returnMode, setReturnMode] = useState<TransportMode | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const submitLock = useRef(false);
+  const manual = participationSource === "manual";
 
   const home = sameHome ? place : homePlace;
   const canSubmit = name.trim().length > 0 && place !== null && home !== null && !isSubmitting;
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
-    if (!place || !home || !canSubmit) return;
+    if (!place || !home || !canSubmit || submitLock.current) return;
 
+    submitLock.current = true;
     setIsSubmitting(true);
     setError(null);
 
@@ -42,6 +46,7 @@ export function JoinForm({ slug, savedPlaces = [] }: Props) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          participationSource,
           name: name.trim(),
           addressLabel: place.label,
           lat: place.lat,
@@ -65,6 +70,7 @@ export function JoinForm({ slug, savedPlaces = [] }: Props) {
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "알 수 없는 오류");
       setIsSubmitting(false);
+      submitLock.current = false;
     }
   }
 
@@ -80,7 +86,7 @@ export function JoinForm({ slug, savedPlaces = [] }: Props) {
   }
 
   if (submitted) return <section className="space-y-5">
-    <h2 className="text-xl font-semibold">제출했어요</h2>
+    <h2 className="text-xl font-semibold">{manual ? "참여자를 추가했어요" : "제출했어요"}</h2>
     <p className="text-sm text-slate-600">다른 참여자를 기다리는 동안 화면을 나가도 괜찮아요.</p>
     <p className="text-sm text-slate-500">{submitted === "account" ? "내 모임에서 언제든 다시 확인할 수 있어요." : submitted === "browser" ? "같은 브라우저의 최근 모임에서 30일 동안 다시 확인할 수 있어요." : "이 브라우저에는 기록을 저장할 수 없어요. 참여 링크를 복사해두세요."}</p>
     <Link href={`/room/${slug}`} prefetch={false} className="block rounded-xl bg-blue-600 px-4 py-3 text-center font-semibold text-white">모임으로 가기</Link>
@@ -94,6 +100,7 @@ export function JoinForm({ slug, savedPlaces = [] }: Props) {
         <span className="text-sm font-medium">이름</span>
         <input
           type="text"
+          required
           value={name}
           onChange={(event) => setName(event.target.value)}
           placeholder="예: 윤수"
@@ -126,7 +133,7 @@ export function JoinForm({ slug, savedPlaces = [] }: Props) {
         <legend className="text-sm font-medium">돌아올 때 이동수단</legend>
         <TransportModeToggle value={returnMode ?? mode} onChange={setReturnMode} />
       </fieldset>
-      <p className="text-xs text-neutral-500">출발지 → 모임 장소 → 귀가지의 이동시간을 비교해요. 실제 출발시각·모임 종료시각·막차를 예측하지 않아요.</p>
+      <p className="text-xs text-neutral-500">출발지 → 모임 장소 → 귀가지의 이동시간을 비교해요. 실제 출발시각이나 막차를 예측하지 않아요.</p>
 
       <button
         type="submit"
@@ -134,10 +141,10 @@ export function JoinForm({ slug, savedPlaces = [] }: Props) {
         aria-busy={isSubmitting}
         className="flex w-full items-center justify-center gap-2 rounded-lg bg-neutral-900 px-4 py-3 font-medium text-white disabled:opacity-40 dark:bg-neutral-100 dark:text-neutral-900"
       >
-        {isSubmitting ? <><Spinner />제출 중</> : "제출하기"}
+        {isSubmitting ? <><Spinner />{manual ? "추가 중" : "제출 중"}</> : manual ? "참여자 추가하기" : "제출하기"}
       </button>
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
     </form>
   );
 }
