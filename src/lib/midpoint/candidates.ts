@@ -1,18 +1,26 @@
-import type { Candidate, LatLng } from "@/types/domain";
+import type { Candidate, CandidateOptions, LatLng } from "@/types/domain";
 
 import { haversineKm } from "../geo";
-import { searchNearbyAreas, searchNearbyStations } from "../kakao/local";
+import { normalizeCandidateOptions } from "./options";
+import { searchNearbyAreas, searchNearbyRestaurants, searchNearbyStations } from "../kakao/local";
 
 /** 후보 개수 상한. 참여자 수 × 후보 수 만큼 길찾기 API를 호출하므로 반드시 묶어둔다. */
 export const MAX_CANDIDATES = 5;
 
 const SEARCH_RADII_METERS = [3000, 5000, 8000];
 
-/**
- * 중심점 주변에서 만날 만한 후보 지점을 찾는다.
- * 지하철역 우선 → 없으면 번화가 → 그것도 없으면 중심점 자체.
- */
-export async function generateCandidates(center: LatLng): Promise<Candidate[]> {
+/** 식당은 실제 장소만 반환한다. 역 모드는 기존 지역/중심점 폴백을 별도로 유지한다. */
+export async function generateCandidates(center: LatLng, options: CandidateOptions = {}): Promise<Candidate[]> {
+  if (normalizeCandidateOptions(options).kind === "restaurant") {
+    const found = new Map<string, Candidate>();
+    for (const radius of SEARCH_RADII_METERS) {
+      for (const candidate of await searchNearbyRestaurants(center, radius)) {
+        if (!found.has(candidate.id)) found.set(candidate.id, candidate);
+      }
+      if (found.size >= 3) break;
+    }
+    return nearestTo(center, [...found.values()], MAX_CANDIDATES);
+  }
   for (const radius of SEARCH_RADII_METERS) {
     const stations = await searchNearbyStations(center, radius);
     const unique = dedupeByName(stations);
@@ -29,7 +37,7 @@ export async function generateCandidates(center: LatLng): Promise<Candidate[]> {
     return nearestTo(center, areas, MAX_CANDIDATES);
   }
 
-  return [{ ...center, name: "중간 지점", source: "centroid" }];
+  return [{ ...center, id: `centroid:${center.lat},${center.lng}`, name: "중간 지점", source: "centroid" }];
 }
 
 /**

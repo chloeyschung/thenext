@@ -42,11 +42,20 @@ export type Room = {
   createdAt: string;
 };
 
-/** 중간지점 후보 (주로 지하철역) */
+export type CandidateKind = "restaurant" | "station";
+export type CandidateOptions = { kind?: CandidateKind };
+
+/** 검색 제공자의 실제 장소. 평점·가격·영업시간 등 미제공 정보는 만들지 않는다. */
 export type Candidate = LatLng & {
+  id: string;
   name: string;
-  /** 후보를 어떻게 찾았는지 — 폴백 여부를 UI에서 알려주기 위함 */
-  source: "station" | "area" | "centroid";
+  source: "restaurant" | "station" | "area" | "centroid";
+  kakaoId?: string;
+  category?: string;
+  address?: string;
+  roadAddress?: string;
+  phone?: string;
+  placeUrl?: string;
 };
 
 export type LegEta = {

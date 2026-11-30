@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import ts from 'typescript';
 import { NextResponse } from 'next/server.js';
 import { protectedResults } from '../src/lib/protections/results.ts';
+import * as candidateOptions from '../src/lib/midpoint/options.ts';
 
 const nativeRequire = createRequire(import.meta.url);
 // Execute actual route/page bodies with offline module dependencies and TSX transpilation.
@@ -14,7 +15,7 @@ function load(file, deps) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const exports = {};
-  runInNewContext(source, { exports, require: (id) => id in deps ? deps[id] : nativeRequire(id) });
+  runInNewContext(source, { exports, URL, require: (id) => id in deps ? deps[id] : nativeRequire(id) });
   return exports;
 }
 const people = [
@@ -37,9 +38,10 @@ test('API and server page execute the same protected pipeline; cached estimates 
   };
   const compute = async () => { computations++; return [{ name: '역', lat: 37, lng: 127, source: 'station', etas: [{ participantId: 'b', participantName: 'B', transportMode: 'transit', minutes: 30, estimated: true, estimateReason: 'quota' }], maxMinutes: 30, totalMinutes: 30 }]; };
   const deps = {
+    '@/lib/midpoint/options': candidateOptions,
     '@/lib/midpoint/compute': { computeMidpoint: () => { throw Error('Unprotected pipeline invoked'); } },
     '@/lib/db/queries': { getRoomBySlug: async () => ({ id: 'shared-room' }), listParticipants: async () => people },
-    '@/lib/protections/results': { protectedResults: (room, participants) => protectedResults(room, participants, { store, compute }) },
+    '@/lib/protections/results': { protectedResults: (room, participants, options) => protectedResults(room, participants, { ...options, store, compute }) },
     '@/components/CandidateCard': { CandidateCard: 'candidate-card' },
     '@/components/KakaoMap': { KakaoMap: 'kakao-map' },
     'next/link': { default: 'a' },

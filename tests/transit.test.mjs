@@ -214,9 +214,9 @@ test("explicit tmap and empty provider use TMAP, never auto-failing over to ODsa
 
 function stationResponse() {
   return Response.json({ documents: [
-    { place_name: "테스트A역", x: "127.01", y: "37.51" },
-    { place_name: "테스트B역", x: "127.02", y: "37.52" },
-    { place_name: "테스트C역", x: "127.03", y: "37.53" },
+    { id: '1', place_name: "테스트A역", x: "127.01", y: "37.51" },
+    { id: '2', place_name: "테스트B역", x: "127.02", y: "37.52" },
+    { id: '3', place_name: "테스트C역", x: "127.03", y: "37.53" },
   ] });
 }
 

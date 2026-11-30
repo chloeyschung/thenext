@@ -1,11 +1,16 @@
 import "server-only";
 import { guardedFetch } from "../protections/execution";
+import { kakaoPlaceUrl } from "./place-url";
 
 import type { Candidate, LatLng, PlaceSuggestion } from "@/types/domain";
 
 const LOCAL_BASE = "https://dapi.kakao.com/v2/local";
 
 type KakaoPlaceDocument = {
+  id: string;
+  category_name: string;
+  phone: string;
+  place_url: string;
   place_name: string;
   road_address_name: string;
   address_name: string;
@@ -62,6 +67,42 @@ export async function searchPlaces(query: string): Promise<PlaceSuggestion[]> {
   return documents.map(toSuggestion);
 }
 
+/** 실제 음식점 후보. 식당명은 공백/지점명을 포함해 원문 그대로 보존한다. */
+export async function searchNearbyRestaurants(center: LatLng, radiusMeters: number): Promise<Candidate[]> {
+  const { documents } = await kakaoGet("/search/category.json", {
+    category_group_code: "FD6",
+    x: String(center.lng), y: String(center.lat), radius: String(radiusMeters),
+    sort: "distance", size: "15",
+  });
+  const unique = new Map<string, Candidate>();
+  for (const doc of documents) {
+    const candidate = toCandidate(doc, "restaurant");
+    if (candidate && !unique.has(candidate.id)) unique.set(candidate.id, candidate);
+  }
+  return [...unique.values()];
+}
+
+function toCandidate(doc: KakaoPlaceDocument, source: Candidate["source"]): Candidate | null {
+  const lat = coordinate(doc.y, 90);
+  const lng = coordinate(doc.x, 180);
+  if (!optionalText(doc.id) || !optionalText(doc.place_name) || lat === undefined || lng === undefined) return null;
+  return {
+    id: `kakao:${doc.id}`, kakaoId: doc.id, name: doc.place_name, lat, lng, source,
+    category: optionalText(doc.category_name), address: optionalText(doc.address_name),
+    roadAddress: optionalText(doc.road_address_name), phone: optionalText(doc.phone), placeUrl: kakaoPlaceUrl(doc.place_url),
+  };
+}
+
+function optionalText(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? value : undefined;
+}
+
+function coordinate(value: unknown, bound: number): number | undefined {
+  if (typeof value !== "string" || !value.trim()) return undefined;
+  const number = Number(value);
+  return Number.isFinite(number) && Math.abs(number) <= bound ? number : undefined;
+}
+
 /**
  * 중심점 주변 지하철역 검색.
  * 만날 곳은 "지도 위의 좌표"가 아니라 이름으로 약속할 수 있는 장소여야 하므로 역을 후보로 쓴다.
@@ -79,12 +120,10 @@ export async function searchNearbyStations(
     size: "15",
   });
 
-  return documents.map((doc) => ({
-    name: doc.place_name,
-    lat: Number(doc.y),
-    lng: Number(doc.x),
-    source: "station" as const,
-  }));
+  return documents.flatMap((doc) => {
+    const candidate = toCandidate(doc, "station");
+    return candidate ? [candidate] : [];
+  });
 }
 
 /** 역이 전혀 없을 때 쓰는 폴백 — 중심점 주변의 동네/지역명 */
@@ -98,10 +137,8 @@ export async function searchNearbyAreas(center: LatLng): Promise<Candidate[]> {
     size: "5",
   });
 
-  return documents.map((doc) => ({
-    name: doc.place_name,
-    lat: Number(doc.y),
-    lng: Number(doc.x),
-    source: "area" as const,
-  }));
+  return documents.flatMap((doc) => {
+    const candidate = toCandidate(doc, "area");
+    return candidate ? [candidate] : [];
+  });
 }

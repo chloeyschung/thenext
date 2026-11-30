@@ -1,4 +1,5 @@
 import type { LegEta, RankedCandidate } from "@/types/domain";
+import { kakaoPlaceUrl } from "@/lib/kakao/place-url";
 
 type Props = { rank: number; candidate: RankedCandidate };
 
@@ -12,6 +13,7 @@ function Leg({ label, leg }: { label: string; leg: LegEta }) {
 }
 
 export function CandidateCard({ rank, candidate }: Props) {
+  const placeUrl = kakaoPlaceUrl(candidate.placeUrl);
   const sortedEtas = [...candidate.etas].sort((a, b) => b.minutes - a.minutes);
   return (
     <section className="rounded-xl border border-neutral-300 p-5 dark:border-neutral-700">
@@ -22,6 +24,12 @@ export function CandidateCard({ rank, candidate }: Props) {
         </h3>
         <p className="text-sm text-neutral-500">최대 왕복 {candidate.maxMinutes}분</p>
       </header>
+      {candidate.source === "restaurant" && <div className="mb-4 space-y-1 text-sm text-neutral-600 dark:text-neutral-400">
+        {candidate.category && <p>{candidate.category}</p>}
+        {(candidate.roadAddress || candidate.address) && <p>{candidate.roadAddress || candidate.address}</p>}
+        {candidate.phone && <p>{candidate.phone}</p>}
+        {placeUrl && <a href={placeUrl} target="_blank" rel="noopener noreferrer" className="text-blue-600 underline underline-offset-4">카카오맵에서 보기</a>}
+      </div>}
       <ul className="space-y-4">
         {sortedEtas.map((eta) => (
           <li key={eta.participantId} className="space-y-1">

@@ -2,6 +2,7 @@ import "server-only";
 
 import type {
   Candidate,
+  CandidateOptions,
   LatLng,
   LegEta,
   TransportMode,
@@ -15,6 +16,7 @@ import { getDrivingMinutes } from "../kakao/mobility";
 import { getTransitMinutes } from "../transit";
 import { generateCandidates } from "./candidates";
 import { rankCandidates } from "./score";
+import { normalizeCandidateOptions } from "./options";
 import { homewardPlan } from "../homeward";
 import { execution, type Execution } from "../protections/execution";
 
@@ -37,12 +39,13 @@ const FIXED_OVERHEAD_MIN = { transit: 10, car: 5 } as const;
  */
 export async function computeMidpoint(
   participants: Participant[],
+  options: CandidateOptions = {},
 ): Promise<RankedCandidate[]> {
   const center = centroid(participants.flatMap((participant) => {
     const home = homewardPlan(participant);
     return [participant, { lat: home.homeLat, lng: home.homeLng }];
   }));
-  const candidates = await generateCandidates(center);
+  const candidates = await generateCandidates(center, normalizeCandidateOptions(options));
 
   // 왕복 최대 2 × 참여자 N × 후보 M. 두 leg를 순차 실행해 동시성 5를 유지한다.
   const tasks = candidates.flatMap((candidate) =>

@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
-import type { Participant, RankedCandidate } from "@/types/domain";
+import type { CandidateOptions, Participant, RankedCandidate } from "@/types/domain";
+import { CANDIDATE_POLICY_VERSION, normalizeCandidateOptions } from "../midpoint/options";
 import { computeMidpoint } from "../midpoint/compute";
 import { getTmapCap, protectionStore, type ProtectionStore } from "./store";
 import { execution, type Execution } from "./execution";
@@ -14,30 +15,31 @@ export type ProtectedResults = {
 export async function protectedResults(
   room: string,
   participants: Participant[],
-  options: { store?: ProtectionStore; compute?: typeof computeMidpoint } = {},
+  options: CandidateOptions & { store?: ProtectionStore; compute?: typeof computeMidpoint } = {},
 ): Promise<ProtectedResults> {
   const store = options.store ?? protectionStore;
   const compute = options.compute ?? computeMidpoint;
-  const fingerprint = calculationFingerprint(participants, process.env.TRANSIT_PROVIDER === "odsay" ? "odsay" : "tmap");
+  const candidateOptions = normalizeCandidateOptions(options);
+  const fingerprint = calculationFingerprint(participants, process.env.TRANSIT_PROVIDER === "odsay" ? "odsay" : "tmap", candidateOptions);
   const owner = randomUUID();
   try {
     const cached = await store.read(room, fingerprint);
-    if (cached) return completed("cached", cached);
+    if (cached) return completed("cached", cached, candidateOptions);
     if (!(await store.acquire(room, fingerprint, owner))) {
       const raced = await store.read(room, fingerprint);
-      return raced ? completed("cached", raced) : busy();
+      return raced ? completed("cached", raced, candidateOptions) : busy();
     }
     const state: Execution = {
       assertOwner: () => store.isOwner(room, owner), quotaDenied: false, quotaUnavailable: false,
     };
-    const computed = await execution.run(state, () => compute(participants));
+    const computed = await execution.run(state, () => compute(participants, candidateOptions));
     const candidates = computed.map((candidate) => ({ ...candidate, etas: candidate.etas.map((eta) => ({
       ...eta,
       ...(eta.estimated && eta.transportMode === "transit" && (state.quotaDenied || state.quotaUnavailable)
         ? { estimateReason: state.quotaDenied ? "quota" as const : "protection-unavailable" as const } : {}),
     })) }));
     if (!(await store.publish(room, fingerprint, owner, candidates))) return busy();
-    return completed("ready", candidates);
+    return completed("ready", candidates, candidateOptions);
   } catch {
     return { status: "unavailable", candidates: [], message: "호출량 보호 저장소 또는 계산을 사용할 수 없어요. 잠시 후 다시 시도해 주세요." };
   } finally {
@@ -46,7 +48,10 @@ export async function protectedResults(
   }
 }
 
-function completed(status: "ready" | "cached", candidates: RankedCandidate[]): ProtectedResults {
+function completed(status: "ready" | "cached", candidates: RankedCandidate[], options: CandidateOptions): ProtectedResults {
+  if (options.kind === "restaurant" && candidates.length === 0) {
+    return { status, candidates, message: "주변 8km 이내에서 식당을 찾지 못했어요. 역 주변을 선택하거나 출발지를 확인해 주세요." };
+  }
   const etas = candidates.flatMap((candidate) => candidate.etas);
   const message = etas.some((eta) => eta.estimateReason === "quota")
     ? "대중교통 호출량 보호 한도에 도달해 일부 시간은 직선거리 추정치예요. 실제 API 잔여량과는 다를 수 있어요."
@@ -60,11 +65,11 @@ function busy(): ProtectedResults {
   return { status: "busy", candidates: [], message: "이미 이 모임의 결과를 계산 중이에요. 잠시 후 다시 열어 주세요." };
 }
 
-export function calculationFingerprint(participants: Participant[], provider: string): string {
+export function calculationFingerprint(participants: Participant[], provider: string, options: CandidateOptions = {}): string {
   const exact = participants.map((p) => [p.id, p.name, p.addressLabel, p.lat, p.lng, p.transportMode,
     p.homeAddressLabel ?? p.addressLabel, p.homeLat ?? p.lat, p.homeLng ?? p.lng, p.returnTransportMode ?? p.transportMode])
     .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
-  // Keep default/ODsay identities stable; opt-in budgets cannot reuse old quota-denied estimates.
+  // Preserve provider/budget separation as well as the new candidate policy identity.
   const version = provider === "tmap" && getTmapCap() !== 8 ? `roundtrip-v3:tmap-cap-${getTmapCap()}` : "roundtrip-v3";
-  return createHash("sha256").update(JSON.stringify([version, provider, exact])).digest("hex");
+  return createHash("sha256").update(JSON.stringify([version, CANDIDATE_POLICY_VERSION, normalizeCandidateOptions(options).kind, provider, exact])).digest("hex");
 }

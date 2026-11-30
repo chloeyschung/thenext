@@ -7,6 +7,8 @@ import ts from 'typescript';
 import { NextResponse } from 'next/server.js';
 import { addParticipantSchema } from '../src/lib/validation.ts';
 import { privateJson, writeGuard } from '../src/lib/saved-places/http.ts';
+import * as candidateOptions from '../src/lib/midpoint/options.ts';
+import * as placeUrl from '../src/lib/kakao/place-url.ts';
 const nativeRequire = createRequire(import.meta.url);
 function load(file, deps = {}, globals = {}) {
   const source = ts.transpileModule(readFileSync(new URL(file, import.meta.url), 'utf8'), {
@@ -67,7 +69,7 @@ test('join form defaults home/mode, supports separate searchable home and indepe
 });
 
 test('result card shows leg minutes, modes, reasons and accurate combined estimate', () => {
-  const { CandidateCard } = load('../src/components/CandidateCard.tsx');
+  const { CandidateCard } = load('../src/components/CandidateCard.tsx', { '@/lib/kakao/place-url': placeUrl });
   const eta = { participantId: 'a', participantName: '검증', transportMode: 'car', minutes: 35, estimated: true,
     outbound: { transportMode: 'car', minutes: 10, estimated: false },
     homeward: { transportMode: 'transit', minutes: 25, estimated: true, estimateReason: 'quota' } };
@@ -99,6 +101,7 @@ test('participant POST validates and forwards every home field; legacy request n
 test('room lists separate home and modes and results explain roundtrip minimax without timetable prediction', async () => {
   const participant = { id: 'a', name: '검증', addressLabel: '출발', transportMode: 'car', homeAddressLabel: '귀가', returnTransportMode: 'transit' };
   const deps = { 'next/link': { default: 'a' }, 'next/navigation': { notFound: () => { throw Error('404'); } },
+    '@/lib/midpoint/options': candidateOptions,
     '@/lib/db/queries': { getRoomBySlug: async () => ({ id: 'r', name: '검증' }), listParticipants: async () => [participant, { ...participant, id: 'b' }] },
     '@/components/ShareLink': { ShareLink: 'share' }, '@/components/KakaoMap': { KakaoMap: 'map' }, '@/components/CandidateCard': { CandidateCard: 'candidate' },
     '@/lib/protections/results': { protectedResults: async () => ({ status: 'ready', candidates: [{ etas: [{ estimated: true, estimateReason: 'quota' }] }] }) } };

@@ -25,9 +25,9 @@ test('pipeline routes origin → candidate → home with independent modes and r
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     const target = new URL(url);
     if (target.hostname === 'dapi.kakao.com') return Response.json({ documents: [
-      { place_name: 'A역', x: '127.01', y: '37.51' },
-      { place_name: 'B역', x: '127.02', y: '37.52' },
-      { place_name: 'C역', x: '127.03', y: '37.53' },
+      { id: '1', place_name: 'A역', x: '127.01', y: '37.51' },
+      { id: '2', place_name: 'B역', x: '127.02', y: '37.52' },
+      { id: '3', place_name: 'C역', x: '127.03', y: '37.53' },
     ] });
     if (target.hostname === 'apis.openapi.sk.com') {
       const body = JSON.parse(options.body); legs.push(['transit', body]);
@@ -73,7 +73,7 @@ test('each leg retains its own estimate reason without contaminating successful 
   let reservations = 0;
   t.mock.method(protectionStore, 'reserve', async () => ++reservations === 1);
   t.mock.method(globalThis, 'fetch', async (url) => {
-    if (String(url).includes('dapi.kakao.com')) return Response.json({ documents: [{ place_name: '단일역', x: '127.01', y: '37.51' }] });
+    if (String(url).includes('dapi.kakao.com')) return Response.json({ documents: [{ id: '1', place_name: '단일역', x: '127.01', y: '37.51' }] });
     return Response.json({ metaData: { plan: { itineraries: [{ totalTime: 600 }] } } });
   });
   let cached;
@@ -120,7 +120,7 @@ test('candidate search center includes both origins and home destinations', asyn
     const target = new URL(url);
     assert.equal(target.hostname, 'dapi.kakao.com');
     center = { lat: Number(target.searchParams.get('y')), lng: Number(target.searchParams.get('x')) };
-    return Response.json({ documents: [{ place_name: 'A역', x: '127', y: '37.5' }, { place_name: 'B역', x: '127.01', y: '37.51' }, { place_name: 'C역', x: '127.02', y: '37.52' }] });
+    return Response.json({ documents: [{ id: '1', place_name: 'A역', x: '127', y: '37.5' }, { id: '2', place_name: 'B역', x: '127.01', y: '37.51' }, { id: '3', place_name: 'C역', x: '127.02', y: '37.52' }] });
   });
   await computeMidpoint([{ ...legacy, id: 'a', homeAddressLabel: '집', homeLat: 37.7, homeLng: 127.2 }]);
   assert.ok(Math.abs(center.lat - 37.6) < 0.000001); assert.ok(Math.abs(center.lng - 127.1) < 0.000001);
@@ -141,7 +141,10 @@ test('100 possible roundtrip legs retain concurrency five and shared reservation
   let attempts = 0; let active = 0; let peak = 0; let requests = 0;
   t.mock.method(protectionStore, 'reserve', async () => ++attempts <= 8);
   t.mock.method(globalThis, 'fetch', async (url) => {
-    if (String(url).includes('dapi.kakao.com')) return Response.json({ documents: Array.from({ length: 5 }, (_, i) => ({ place_name: `예산${i}역`, x: String(127 + i / 100), y: String(37.5 + i / 100) })) });
+    if (String(url).includes('dapi.kakao.com')) {
+      assert.equal(new URL(url).searchParams.get('category_group_code'), 'FD6');
+      return Response.json({ documents: Array.from({ length: 15 }, (_, i) => ({ id: String(i), place_name: `예산 식당 ${i}지점`, x: String(127 + i / 100), y: String(37.5 + i / 100) })) });
+    }
     assert.equal(String(url), 'https://apis.openapi.sk.com/transit/routes/sub');
     requests++; active++; peak = Math.max(peak, active);
     await new Promise(resolve => setTimeout(resolve, 2)); active--;
