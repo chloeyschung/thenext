@@ -15,4 +15,10 @@ test('meeting history is account scoped and membership has unique user/room keys
   assert.equal(calls.length, 1); assert.match(calls[0].sql, /where.*user_id.*\$/);
   assert.ok(calls[0].params.includes('current-owner'));
   assert.doesNotMatch(calls[0].sql, /address_label|home_lat|saved_locations/);
+  assert.match(calls[0].sql, /greatest\(/i, 'latest actual domain timestamp is required');
+  assert.match(calls[0].sql, /max\(.*created_at/);
+  assert.match(calls[0].sql, /max\(.*computed_at/);
+  assert.match(calls[0].sql, /saved_calculation_results/);
+  assert.match(calls[0].sql, /order by.*desc.*slug.*asc/s);
+  assert.doesNotMatch(calls[0].sql, /limit|now\(\)|clock_timestamp\(\)/i, 'search receives every account room, never render time');
 });

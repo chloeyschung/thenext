@@ -1,7 +1,7 @@
 import "server-only";
-import { count, desc, eq, sql } from "drizzle-orm";
+import { asc, count, desc, eq, sql } from "drizzle-orm";
 import { db } from "../db/client";
-import { participants, roomMemberships, rooms } from "../db/schema";
+import { participants, roomMemberships, rooms, savedCalculationResults } from "../db/schema";
 import { generateSlug } from "../slug";
 
 type ParticipantInput = Omit<typeof participants.$inferInsert, "id" | "createdAt">;
@@ -30,10 +30,15 @@ export function createMeetingStore(database: typeof db) {
       });
     },
     async list(userId: string) {
+      // Derive from real persisted mutations, never visits or membership insertion.
+      // Legacy rooms fall back to their actual creation time; no invented backfill.
+      const lastUpdated = sql<Date>`greatest(${rooms.createdAt},
+        (select max(${participants.createdAt}) from ${participants} where ${participants.roomId}=${rooms.id}),
+        (select max(${savedCalculationResults.computedAt}) from ${savedCalculationResults} where ${savedCalculationResults.roomKey}=${rooms.id}::text))`;
       // Only minimal room metadata, never private places or participants' origins.
-      return database.select({ slug: rooms.slug, name: rooms.name, participantCount: sql<number>`(${database.select({ value: count() }).from(participants).where(eq(participants.roomId, rooms.id))})::integer` })
+      return database.select({ slug: rooms.slug, name: rooms.name, updatedAt: lastUpdated.mapWith(value => new Date(value)), participantCount: sql<number>`(${database.select({ value: count() }).from(participants).where(eq(participants.roomId, rooms.id))})::integer` })
         .from(roomMemberships).innerJoin(rooms, eq(roomMemberships.roomId, rooms.id))
-        .where(eq(roomMemberships.userId, userId)).orderBy(desc(roomMemberships.createdAt));
+        .where(eq(roomMemberships.userId, userId)).orderBy(desc(lastUpdated), asc(rooms.slug));
     },
   };
 }

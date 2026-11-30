@@ -101,6 +101,33 @@ body:has([data-focused-flow=join]) .header-actions { display: none; }
   .tab-link, .primary-button { transition: background-color .15s ease; }
 }
 
+/* Compact, searchable account meeting list. */
+.meetings-page { padding-top: 24px; }
+.meetings-page > * + * { margin-top: 22px; }
+.meetings-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.meetings-heading h1 { font-size: 25px; line-height: 1.25; font-weight: 750; letter-spacing: -.04em; color: #17243b; }
+.meetings-heading p { margin-top: 6px; color: #64748b; font-size: 13px; }
+.meetings-heading .primary-button { min-height: 44px; padding: 10px 14px; font-size: 13px; border-radius: 10px; flex-shrink: 0; }
+.meeting-search { display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 0 14px; border: 1px solid #dce3ed; border-radius: 12px; background: white; color: #94a3b8; }
+.meeting-search:focus-within { border-color: #2563eb; box-shadow: 0 0 0 3px #2563eb0d; }
+.meeting-search input { min-width: 0; flex: 1; height: 48px; outline: 0; color: #1e293b; background: transparent; }
+.meeting-search input:focus-visible { outline: 0; }
+.meeting-search input::-webkit-search-cancel-button { -webkit-appearance: none; }
+.meeting-search button { font-size: 12px; color: #475569; font-weight: 600; flex-shrink: 0; }
+.meeting-list-meta { display: flex; justify-content: space-between; gap: 12px; margin: 16px 2px 10px; font-size: 12px; color: #64748b; }
+.meeting-list { border: 1px solid #e2e8f0; border-radius: 14px; background: white; overflow: hidden; }
+.meeting-list > li + li { border-top: 1px solid #edf0f5; }
+.meeting-list .meeting-row { border: 0; border-radius: 0; gap: 10px; padding: 16px; min-height: 100px; }
+.meeting-row-content { flex: 1; min-width: 0; }
+.meeting-name { display: block; overflow-wrap: anywhere; font-size: 15px; font-weight: 650; color: #1e293b; line-height: 1.4; }
+.meeting-participants { display: block; margin-top: 5px; font-size: 12px; color: #64748b; }
+.meeting-updated { display: block; margin-top: 5px; font-size: 11px; color: #64748b; line-height: 1.5; }
+.meeting-list .meeting-status { max-width: 91px; font-size: 10px; padding: 5px 6px; }
+.meeting-chevron { color: #94a3b8; font-size: 20px; }
+.meeting-list-empty { text-align: center; padding: 32px 20px; background: white; border: 1px solid #e2e8f0; border-radius: 14px; }
+@media (min-width: 768px) { .meetings-page { padding-top: 28px; } .meeting-list .meeting-row { padding: 18px 20px; } }
+@media (max-width: 359px) { .meeting-list .meeting-row { flex-wrap: nowrap; padding: 14px 12px; gap: 8px; } .meeting-list .meeting-status { max-width: 76px; text-align: center; } }
+
 /* Loading states: indeterminate only, because route calculation reports no real progress. */
 .spinner { width: 16px; height: 16px; flex: none; border: 2px solid currentColor; border-right-color: transparent; border-radius: 999px; animation: spin .7s linear infinite; }
 .loading-status { padding: 22px 20px; border: 1px solid #e2e8f0; border-radius: 16px; background: white; }

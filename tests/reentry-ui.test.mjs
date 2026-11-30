@@ -36,7 +36,7 @@ test('home meeting history is visible, scopes server reads to current account an
     let owner;
     const { MeetingsSection } = load('../src/components/MeetingsSection.tsx', {
       '@/auth': { auth: async () => user ? { user } : null },
-      '@/lib/meetings/store': { meetingStore: { list: async id => { owner = id; return [{ slug: 'aB234xyz', name: '<script>alert(1)</script>', participantCount: 1 }]; } } },
+      '@/lib/meetings/store': { meetingStore: { list: async id => { owner = id; return [{ slug: 'aB234xyz', name: '<script>alert(1)</script>', participantCount: 1, updatedAt: new Date('2026-11-30T00:00:00Z') }]; } } },
       '@/components/RecentRooms': { RecentRooms: 'recent-rooms' }, 'next/link': { default: 'a' },
     });
     const tree = await MeetingsSection();
