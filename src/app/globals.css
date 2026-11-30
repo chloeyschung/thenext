@@ -100,3 +100,26 @@ body:has([data-focused-flow=join]) .header-actions { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   .tab-link, .primary-button { transition: background-color .15s ease; }
 }
+
+/* Loading states: indeterminate only, because route calculation reports no real progress. */
+.spinner { width: 16px; height: 16px; flex: none; border: 2px solid currentColor; border-right-color: transparent; border-radius: 999px; animation: spin .7s linear infinite; }
+.loading-status { padding: 22px 20px; border: 1px solid #e2e8f0; border-radius: 16px; background: white; }
+.loading-title { color: #17243b; font-size: 17px; font-weight: 700; letter-spacing: -.02em; }
+.loading-subtitle { margin-top: 6px; color: #64748b; font-size: 14px; line-height: 1.6; }
+.progress-indeterminate { position: relative; height: 4px; margin-top: 18px; overflow: hidden; border-radius: 999px; background: #e8eefb; }
+.progress-indeterminate > span { position: absolute; inset: 0 auto 0 0; width: 40%; border-radius: inherit; background: #2563eb; animation: progress-slide 1.4s ease-in-out infinite; }
+.skeleton { position: relative; overflow: hidden; border-radius: 16px; background: #eef2f7; }
+.skeleton::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgba(255,255,255,.65), transparent); animation: shimmer 1.6s ease-in-out infinite; }
+.skeleton-map { height: 220px; }
+.skeleton-list { display: grid; gap: 14px; }
+.skeleton-card { display: grid; gap: 12px; padding: 20px; background: white; border: 1px solid #e9edf3; }
+.skeleton-line { display: block; height: 12px; width: 75%; border-radius: 6px; background: #eef2f7; }
+.skeleton-line-title { height: 18px; width: 45%; }
+.skeleton-line-short { width: 55%; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes progress-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+@keyframes shimmer { 100% { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .spinner, .progress-indeterminate > span, .skeleton::after { animation: none; }
+  .progress-indeterminate > span { width: 100%; opacity: .45; }
+}

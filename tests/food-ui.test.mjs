@@ -38,7 +38,8 @@ test('food GET form is explicit and bounded, stages show measured regions separa
   const tree = await page({ params, searchParams: Promise.resolve({ food: '한식' }) });
   const nodes = elements(tree);
   const form = nodes.find(n => n.type === 'form');
-  assert.equal(form.props.method, 'get'); assert.equal(form.props.action, '/room/demo/results');
+  // next/form with a string action always submits as GET via client navigation.
+  assert.equal(form.props.action, '/room/demo/results'); assert.equal(form.props.prefetch, false);
   const input = nodes.find(n => n.type === 'input' && n.props.name === 'food');
   assert.equal(input.props.maxLength, 40); assert.equal(input.props.defaultValue, '한식');
   assert.match(text(tree), /1단계.*지역/); assert.match(text(tree), /검증역/);

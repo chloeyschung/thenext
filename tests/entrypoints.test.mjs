@@ -7,6 +7,7 @@ import ts from 'typescript';
 import { NextResponse } from 'next/server.js';
 import { protectedResults } from '../src/lib/protections/results.ts';
 import * as candidateOptions from '../src/lib/midpoint/options.ts';
+import { sharedUiDeps } from './helpers.mjs';
 
 const nativeRequire = createRequire(import.meta.url);
 // Execute actual route/page bodies with offline module dependencies and TSX transpilation.
@@ -15,7 +16,8 @@ function load(file, deps) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const exports = {};
-  runInNewContext(source, { exports, URL, require: (id) => id in deps ? deps[id] : nativeRequire(id) });
+  const resolved = { ...sharedUiDeps(), ...deps };
+  runInNewContext(source, { exports, URL, require: (id) => id in resolved ? resolved[id] : nativeRequire(id) });
   return exports;
 }
 const people = [

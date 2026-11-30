@@ -9,13 +9,15 @@ import { addParticipantSchema } from '../src/lib/validation.ts';
 import { privateJson, writeGuard } from '../src/lib/saved-places/http.ts';
 import * as candidateOptions from '../src/lib/midpoint/options.ts';
 import * as placeUrl from '../src/lib/kakao/place-url.ts';
+import { sharedUiDeps } from './helpers.mjs';
 const nativeRequire = createRequire(import.meta.url);
 function load(file, deps = {}, globals = {}) {
   const source = ts.transpileModule(readFileSync(new URL(file, import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const exports = {};
-  runInNewContext(source, { exports, require: (id) => id in deps ? deps[id] : nativeRequire(id), ...globals });
+  const resolved = { ...sharedUiDeps(), ...deps };
+  runInNewContext(source, { exports, require: (id) => id in resolved ? resolved[id] : nativeRequire(id), ...globals });
   return exports;
 }
 function elements(node) {

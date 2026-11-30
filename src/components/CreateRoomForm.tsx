@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { rememberRoom } from "@/lib/meetings/recent";
+import { Spinner } from "@/components/Spinner";
 
 export function CreateRoomForm() {
   const router = useRouter();
@@ -63,9 +64,10 @@ export function CreateRoomForm() {
           type="button"
           onClick={handleCreate}
           disabled={isCreating}
-          className="primary-button w-full"
+          aria-busy={isCreating}
+          className="primary-button w-full gap-2"
         >
-          {isCreating ? "만드는 중..." : "모임 만들기"}
+          {isCreating ? <><Spinner />만드는 중</> : "모임 만들기"}
         </button>
 
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}

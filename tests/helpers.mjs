@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
@@ -8,8 +8,22 @@ export function load(file, deps = {}, globals = {}) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const exports = {};
-  runInNewContext(source, { exports, require: id => id in deps ? deps[id] : id.startsWith('@/') ? nativeRequire(new URL('../src/' + id.slice(2) + '.ts', import.meta.url).pathname) : nativeRequire(id), Request, Response, URL, ...globals });
+  const resolved = { ...sharedUiDeps(), ...deps };
+  runInNewContext(source, { exports, require: id => id in resolved ? resolved[id] : id.startsWith('@/') ? requireAlias(id) : nativeRequire(id), Request, Response, URL, ...globals });
   return exports;
+}
+/** Presentational defaults every isolated render needs; tests can still override them. */
+let uiDeps;
+export function sharedUiDeps() {
+  if (uiDeps) return uiDeps;
+  uiDeps = { 'next/form': { default: 'form' } };
+  uiDeps['@/components/Spinner'] = load('../src/components/Spinner.tsx');
+  return uiDeps;
+}
+function requireAlias(id) {
+  const base = new URL('../src/' + id.slice(2), import.meta.url).pathname;
+  // Components are .tsx; transpile them through load() so JSX works without a bundler.
+  return existsSync(base + '.tsx') ? load(base + '.tsx') : nativeRequire(base + '.ts');
 }
 export function elements(node) {
   if (!node || typeof node !== 'object') return [];

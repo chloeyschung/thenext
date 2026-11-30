@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -78,13 +79,13 @@ export default async function ResultsPage({
         <p className="text-xs text-neutral-500">출발지 → 모임 장소 → 귀가지의 경로 비교예요. 실제 출발시각·모임 종료시각·시간표·막차를 예측하지 않아요.</p>
         {kind === "restaurant" && <>
           <p className="text-xs text-neutral-500">서로 떨어진 지역 후보 최대 3곳의 왕복 경로를 먼저 비교하고, 선택된 최대 2개 지역 주변 1km에서 식당 최대 5곳을 다시 비교해요. 전체 지역의 최적해나 맛·평점 순위가 아니며, 입력하지 않은 음식 취향은 반영하지 않아요.</p>
-          <form method="get" action={`/room/${slug}/results`} className="space-y-2">
+          <Form action={`/room/${slug}/results`} prefetch={false} className="space-y-2">
             <input type="hidden" name="kind" value="restaurant" />
             <label htmlFor="food" className="block text-sm font-medium">음식종류 (선택)</label>
             <input id="food" name="food" maxLength={40} defaultValue={food ?? ""} placeholder="예: 한식, 국수, 채식" className="w-full rounded-lg border px-3 py-2" aria-describedby="food-help" />
             <p id="food-help" className="text-xs text-neutral-500">카카오 음식점 키워드 검색에 반영해요. 메뉴·알레르기·채식 보장은 아니에요. 가격·영업시간·평점 조건은 제공하지 않으니 카카오맵이나 식당에 확인해 주세요.</p>
             <button type="submit" className="rounded-lg border px-3 py-2 text-sm">조건으로 다시 찾기</button>
-          </form>
+          </Form>
         </>}
       </header>
 

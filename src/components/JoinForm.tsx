@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ShareLink } from "@/components/ShareLink";
+import { Spinner } from "@/components/Spinner";
 import { rememberRoom } from "@/lib/meetings/recent";
 import { useState } from "react";
 
@@ -130,9 +131,10 @@ export function JoinForm({ slug, savedPlaces = [] }: Props) {
       <button
         type="submit"
         disabled={!canSubmit}
-        className="w-full rounded-lg bg-neutral-900 px-4 py-3 font-medium text-white disabled:opacity-40 dark:bg-neutral-100 dark:text-neutral-900"
+        aria-busy={isSubmitting}
+        className="flex w-full items-center justify-center gap-2 rounded-lg bg-neutral-900 px-4 py-3 font-medium text-white disabled:opacity-40 dark:bg-neutral-100 dark:text-neutral-900"
       >
-        {isSubmitting ? "제출 중..." : "제출하기"}
+        {isSubmitting ? <><Spinner />제출 중</> : "제출하기"}
       </button>
 
       {error && <p className="text-sm text-red-600">{error}</p>}
