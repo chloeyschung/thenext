@@ -5,13 +5,15 @@ import { useState } from "react";
 
 import { AddressSearchInput } from "@/components/AddressSearchInput";
 import { TransportModeToggle } from "@/components/TransportModeToggle";
+import type { SavedPlace } from "@/lib/saved-places/http";
 import type { PlaceSuggestion, TransportMode } from "@/types/domain";
 
 type Props = {
   slug: string;
+  savedPlaces?: SavedPlace[];
 };
 
-export function JoinForm({ slug }: Props) {
+export function JoinForm({ slug, savedPlaces = [] }: Props) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [place, setPlace] = useState<PlaceSuggestion | null>(null);
@@ -61,6 +63,17 @@ export function JoinForm({ slug }: Props) {
     }
   }
 
+  function savedPicker(label: string, onChange: (place: PlaceSuggestion | null) => void) {
+    if (!savedPlaces.length) return null;
+    return <select aria-label={`저장한 장소에서 ${label} 선택`} value="" className="w-full rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-sm text-blue-800" onChange={(event) => {
+      const saved = savedPlaces.find(item => item.id === event.target.value);
+      if (saved) onChange({ label: saved.addressLabel, detail: saved.detail, lat: saved.lat, lng: saved.lng });
+    }}>
+      <option value="" disabled>저장한 장소에서 선택</option>
+      {savedPlaces.map(saved => <option key={saved.id} value={saved.id}>{saved.label} — {saved.addressLabel}</option>)}
+    </select>;
+  }
+
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       <label className="block space-y-2">
@@ -77,6 +90,7 @@ export function JoinForm({ slug }: Props) {
 
       <div className="space-y-2">
         <span className="text-sm font-medium">출발지</span>
+        {savedPicker("출발지", setPlace)}
         <AddressSearchInput value={place} onChange={setPlace} />
       </div>
 
@@ -91,7 +105,7 @@ export function JoinForm({ slug }: Props) {
           <input type="checkbox" checked={sameHome} onChange={(event) => setSameHome(event.target.checked)} />
           출발지와 같아요
         </label>
-        {!sameHome && <AddressSearchInput value={homePlace} onChange={setHomePlace} label="귀가지" />}
+        {!sameHome && <>{savedPicker("귀가지", setHomePlace)}<AddressSearchInput value={homePlace} onChange={setHomePlace} label="귀가지" /></>}
       </fieldset>
 
       <fieldset className="space-y-2">

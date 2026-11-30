@@ -6,6 +6,32 @@
 입력한다. 귀가지는 출발지, 귀가 수단은 출발 수단이 기본이며 각각 바꿀 수 있다.
 경로 조회 또는 명시된 추정치로 왕복 시간을 비교해 후보 3곳을 보여준다.
 
+## 카카오 계정과 나만의 장소
+
+- `/signin`에서 카카오 로그인, `/account`에서 집/회사/내 장소 저장·수정·삭제.
+  익명 모임 생성/참여는 계속 가능하다. 로그인한 참여자는 출발지와 귀가지를 저장 목록에서 각각 선택한다.
+- Auth.js `next-auth@5.0.0-beta.32` 공식 App Router 패턴과 Drizzle adapter의 DB 세션을 사용한다.
+  `state`/CSRF/HttpOnly/SameSite/HTTPS Secure 쿠키는 라이브러리가 처리한다. 이메일만으로 다른 제공자 계정을 연결하지 않는다.
+- 필수 서버 변수: `AUTH_SECRET`, `AUTH_KAKAO_SECRET`, `POSTGRES_URL`,
+  `AUTH_KAKAO_ID`(동일 앱의 `KAKAO_REST_API_KEY`로 대체 가능).
+  기존 `.env.local` 값은 덮어쓰지 않는다. 비밀은 로컬 파일/호스팅 비밀 설정에만 입력하고 채팅·Git에 남기지 않는다.
+- 하나라도 빠지면 카카오 로그인은 비활성화된다. 회원 성공 화면이나 데모 계정을 제공하지 않는다.
+- 등록할 로그인 callback은 `http://localhost:3000/api/auth/callback/kakao`,
+  운영은 `https://thenext-eta.vercel.app/api/auth/callback/kakao`.
+- 계정/제공자 ID/세션/장소는 독립 테이블 `app_users`, `provider_accounts`, `auth_sessions`, `saved_locations`에 저장한다.
+  OAuth access/refresh token은 저장하지 않는다. 장소 API는 서버 세션의 사용자 ID로만 접근하고 변경 요청의 Origin/JSON/길이를 검사한다.
+- 기존 방·참여자·쿼터·캐시를 건드리지 않는 additive 설치:
+
+```bash
+ALLOW_ACCOUNT_SCHEMA=1 node --env-file=.env.local scripts/install-accounts.mjs
+ALLOW_ACCOUNT_DB_QA=1 node --env-file=.env.local --conditions=react-server --import ./tests/register.mjs scripts/verify-accounts-db.mjs
+```
+
+실 DB QA는 합성 계정/세션/장소를 하나의 트랜잭션 안에서 검증한 뒤 ROLLBACK한다.
+기존 사용자 DELETE/운영 쿼터 초기화/유료 경로 호출은 하지 않는다.
+라이브 카카오 로그인 완료는 사용자 브라우저의 실제 동의와 콜백 확인이 별도로 필요하다.
+Google 로그인, 지속형 멤버 방, 댓글, 식당 추천은 이번 범위에 포함하지 않는다.
+
 ## 동작 방식
 
 1. 전원의 출발지와 귀가지 좌표를 함께 반영한 중심점을 구한다

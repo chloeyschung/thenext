@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 
 import { JoinForm } from "@/components/JoinForm";
 import { getRoomBySlug } from "@/lib/db/queries";
+import { auth } from "@/auth";
+import { savedPlaceStore } from "@/lib/saved-places/store";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +15,8 @@ export default async function JoinPage({
   const { slug } = await params;
   const room = await getRoomBySlug(slug);
   if (!room) notFound();
+  const session = await auth();
+  const savedPlaces = session?.user?.id ? await savedPlaceStore.list(session.user.id) : [];
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-8 px-6 py-12">
@@ -25,7 +29,7 @@ export default async function JoinPage({
         </p>
       </header>
 
-      <JoinForm slug={slug} />
+      <JoinForm slug={slug} savedPlaces={savedPlaces} />
     </main>
   );
 }

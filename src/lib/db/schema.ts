@@ -1,4 +1,6 @@
 import {
+  integer,
+  primaryKey,
   doublePrecision,
   index,
   jsonb,
@@ -57,6 +59,44 @@ export const calculationCache = pgTable("calculation_cache", {
   owner: text("owner"),
   leaseUntil: timestamp("lease_until", { withTimezone: true }),
 });
+
+// Account data is private and deliberately independent of anonymous rooms.
+export const users = pgTable("app_users", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  name: text("name"),
+  email: text("email").unique(),
+  emailVerified: timestamp("email_verified", { mode: "date", withTimezone: true }),
+  image: text("image"),
+});
+export const accounts = pgTable("provider_accounts", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  type: text("type").$type<import("next-auth/adapters").AdapterAccount["type"]>().notNull(),
+  provider: text("provider").notNull(),
+  providerAccountId: text("provider_account_id").notNull(),
+  refresh_token: text("refresh_token"),
+  access_token: text("access_token"),
+  expires_at: integer("expires_at"),
+  token_type: text("token_type"),
+  scope: text("scope"),
+  id_token: text("id_token"),
+  session_state: text("session_state"),
+}, (table) => [primaryKey({ columns: [table.provider, table.providerAccountId] })]);
+export const sessions = pgTable("auth_sessions", {
+  sessionToken: text("session_token").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  expires: timestamp("expires", { mode: "date", withTimezone: true }).notNull(),
+}, (table) => [index("auth_sessions_user_idx").on(table.userId)]);
+export const savedLocations = pgTable("saved_locations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  kind: varchar("kind", { length: 10 }).$type<"home" | "work" | "custom">().notNull(),
+  label: varchar("label", { length: 50 }).notNull(),
+  addressLabel: varchar("address_label", { length: 200 }).notNull(),
+  detail: varchar("detail", { length: 300 }).notNull().default(""),
+  lat: doublePrecision("lat").notNull(),
+  lng: doublePrecision("lng").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("saved_locations_user_idx").on(table.userId)]);
 
 export type RoomRow = typeof rooms.$inferSelect;
 export type ParticipantRow = typeof participants.$inferSelect;

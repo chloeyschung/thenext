@@ -34,15 +34,16 @@ export default function HomePage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-8 px-6 py-16">
+    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center gap-8 px-6 py-16">
       <div className="space-y-3">
-        <h1 className="text-3xl font-bold tracking-tight">어디서 만날까?</h1>
+        <p className="text-sm font-semibold text-blue-600">우리의 다음 만남</p>
+        <h1 className="text-4xl font-bold leading-tight tracking-tight">어디서 만나면<br />모두 편할까요?</h1>
         <p className="text-neutral-600 dark:text-neutral-400">
-          모두의 출발지·귀가지와 이동수단을 모아서, 왕복 부담이 공평한 만남 장소를 찾아드려요.
+          출발부터 돌아가는 길까지 함께 생각해요.<br />모임을 만들고 친구들에게 링크를 보내보세요.
         </p>
       </div>
 
-      <div className="space-y-4">
+      <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <label className="block space-y-2">
           <span className="text-sm font-medium">모임 이름 (선택)</span>
           <input
@@ -59,12 +60,13 @@ export default function HomePage() {
           type="button"
           onClick={handleCreate}
           disabled={isCreating}
-          className="w-full rounded-lg bg-neutral-900 px-4 py-3 font-medium text-white disabled:opacity-60 dark:bg-neutral-100 dark:text-neutral-900"
+          className="w-full rounded-xl bg-blue-600 px-4 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:opacity-60"
         >
           {isCreating ? "만드는 중..." : "모임 만들기"}
         </button>
 
         {error && <p className="text-sm text-red-600">{error}</p>}
+        <p className="text-center text-xs text-slate-400">로그인 없이 바로 시작할 수 있어요</p>
       </div>
     </main>
   );

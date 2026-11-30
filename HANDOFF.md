@@ -2,6 +2,18 @@
 
 > 이 프로젝트를 넘겨받는 **AI 에이전트**를 위한 문서. 작성 시점: 2026-10-26
 
+## 최신 변경: 카카오 계정과 비공개 장소 (2026-11-30)
+
+- Auth.js 공식 Next.js App Router `handlers/auth/signIn/signOut` + Drizzle DB session. `state` 검사, 라이브러리 CSRF/보안 쿠키, 이메일 자동 연결 금지. OAuth token은 저장하지 않는다.
+- `/signin`, `/account`, 소유자 전용 `/api/account/places` GET/POST 및 `[id]` PATCH/DELETE. 집/회사/자유 이름 + 기존 Kakao 검색 UI 재사용. Origin/JSON/입력 길이 검사와 소유자 조건을 서버에서 강제한다.
+- 실제 세션이 있는 Join 페이지에만 본인의 저장 목록을 전달하고 출발지/귀가지를 각각 선택 가능. 익명 입력, 출발지와 같은 귀가 기본값, 독립 이동수단, 기존 추천/쿼터/캐시는 그대로다.
+- `scripts/accounts.sql`의 독립 테이블 4개/컬럼 28개/PK 4개/FK 3개 추가만 적용. 기존 rooms=7, participants=15, quota=1, cache=4 내용 보존 read-back. 실제 DB protected CRUD와 세션 폐기는 합성 트랜잭션→ROLLBACK, 검증 후 합성 행 0개와 기존 데이터 동일 확인.
+- 사용자 입력 `AUTH_KAKAO_SECRET`을 유지했고, 빠져 있던 `AUTH_SECRET`만 안전 생성해 비공개 로컬 파일에 추가. Vercel production에 두 Secret과 Kakao client ID를 stdin으로 전달하고 Hidden 상태 재조회. 기존 비밀값을 출력하거나 Git에 넣지 않는다.
+- Next 16.4.6 보안 패치, Zod 패치와 잠금파일 업데이트. production dependency audit 0 vulnerabilities. drizzle-kit의 기존 개발 전용 esbuild 관련 moderate 4개는 남아 있다.
+- 공개 UI는 Pretendard(로컬 폰트), 파랑/회색/흰색 셸과 실 로그인/내 장소/로그아웃 메뉴. 별도 프로토타입이나 가짜 계정은 없다.
+- 실제 카카오 사용자 동의→token callback→로그인 성공은 아직 별도 확인 대상이다. 비밀값 존재나 OAuth authorize redirect만으로 완료라고 주장하지 않는다. Google/지속형 방/댓글/식당 추천은 미구현.
+- 검증 명령과 범위: `docs/accounts-verification-2026-11-30.md`. 최종 Git/배포 SHA는 운영 도구에서 재조회한다.
+
 ## 최신 변경: 출발 + 귀가 왕복 계획 (2026-11-23)
 
 **이 절이 아래의 편도 알고리즘/스키마 기록보다 우선한다.**

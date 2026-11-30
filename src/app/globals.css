@@ -1,26 +1,29 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@font-face {
+  font-family: Pretendard;
+  src: url("/fonts/PretendardVariable.woff2") format("woff2");
+  font-weight: 45 920;
+  font-display: swap;
 }
-
+:root {
+  color-scheme: light;
+  --background: #fafbfd;
+  --foreground: #1e293b;
+}
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: Pretendard, -apple-system, BlinkMacSystemFont, sans-serif;
 }
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: Pretendard, -apple-system, BlinkMacSystemFont, sans-serif;
 }
+button, select { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+input, select { background-color: white; }
+:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
+::selection { background: #dbeafe; }
