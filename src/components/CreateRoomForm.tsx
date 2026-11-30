@@ -36,16 +36,17 @@ export function CreateRoomForm() {
   }
 
   return (
-    <section id="create-meeting" className="scroll-mt-6 space-y-8">
-      <div className="space-y-3">
-        <p className="text-sm font-semibold text-blue-600">우리의 다음 만남</p>
-        <h1 className="text-4xl font-bold leading-tight tracking-tight">어디서 만나면<br />모두 편할까요?</h1>
-        <p className="text-neutral-600 dark:text-neutral-400">
-          출발부터 돌아가는 길까지 함께 생각해요.<br />모임을 만들고 친구들에게 링크를 보내보세요.
+    <section id="create-meeting" className="create-section">
+      <div className="page-heading">
+        <p className="eyebrow">우리의 다음 만남</p>
+        <h1>어디서 만날까요?</h1>
+        <p>
+          모두에게 편한 곳, 돌아가는 길까지 함께 찾아요.
         </p>
       </div>
 
-      <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div className="create-card">
+        <div className="space-y-1"><h2 className="text-lg font-bold">새로운 모임</h2><p className="text-sm text-slate-500">모임을 만들고 친구에게 링크를 보내세요.</p></div>
         <label className="block space-y-2">
           <span className="text-sm font-medium">모임 이름 (선택)</span>
           <input
@@ -54,7 +55,7 @@ export function CreateRoomForm() {
             onChange={(event) => setName(event.target.value)}
             placeholder="예: 금요일 저녁 모임"
             maxLength={100}
-            className="w-full rounded-lg border border-neutral-300 px-4 py-3 outline-none focus:border-neutral-900 dark:border-neutral-700 dark:bg-neutral-950 dark:focus:border-neutral-300"
+            className="app-input w-full"
           />
         </label>
 
@@ -62,13 +63,13 @@ export function CreateRoomForm() {
           type="button"
           onClick={handleCreate}
           disabled={isCreating}
-          className="w-full rounded-xl bg-blue-600 px-4 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:opacity-60"
+          className="primary-button w-full"
         >
           {isCreating ? "만드는 중..." : "모임 만들기"}
         </button>
 
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        <p className="text-center text-xs text-slate-400">로그인 없이 바로 시작할 수 있어요</p>
+        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+        <p className="text-center text-xs text-slate-500">로그인 없이 바로 시작할 수 있어요</p>
       </div>
     </section>
   );

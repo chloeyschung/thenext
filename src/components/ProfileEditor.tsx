@@ -26,7 +26,7 @@ export function ProfileEditor({ initialName }: { initialName: string | null }) {
       <input id="profile-name" name="name" autoComplete="nickname" value={name} onChange={event => { setName(event.target.value); setMessage(""); }} required maxLength={30} aria-describedby="nickname-help" className="min-w-0 flex-1 rounded-xl border border-slate-300 px-4 py-3" />
       <button type="submit" disabled={saving || !name.trim()} className="rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white disabled:opacity-50">{saving ? "저장 중…" : "닉네임 저장"}</button>
     </div>
-    <p id="nickname-help" className="text-xs text-slate-500">1~30자 · 변경한 닉네임은 내 계정에 저장돼요.</p>
+    <p id="nickname-help" className="text-xs text-slate-500">닉네임은 1~30자로 입력해주세요.</p>
     {message && <p role="status" className="text-sm text-blue-600">{message}</p>}
     {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
   </form>;
