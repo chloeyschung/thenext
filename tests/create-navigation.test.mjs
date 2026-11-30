@@ -12,7 +12,7 @@ test('header explicitly offers home and meeting creation to guests and signed-in
   }
 });
 
-test('signed-in account and meetings screens offer a direct visible create link', async () => {
+test('meetings screen offers a direct visible create link while my page stays account-only', async () => {
   const account = load('../src/app/account/page.tsx', {
     'next/link': link, 'next/navigation': { redirect(path) { throw Error(path); } },
     '@/auth': { auth: async () => ({ user: { id: 'owner' } }) },
@@ -20,10 +20,10 @@ test('signed-in account and meetings screens offer a direct visible create link'
     '@/components/ProfileEditor': { ProfileEditor: 'profile-editor' },
   });
   const meetings = load('../src/app/meetings/page.tsx', { 'next/link': link, '@/components/MeetingsSection': { MeetingsSection: 'meetings' } });
-  for (const page of [account, meetings]) {
-    const tree = await page.default();
-    assert.ok(elements(tree).some(n => n.props.href === '/#create-meeting' && text(n) === '모임 만들기'));
-  }
+  const meetingsTree = await meetings.default();
+  assert.ok(elements(meetingsTree).some(n => n.props.href === '/#create-meeting' && text(n) === '모임 만들기'));
+  const accountTree = await account.default();
+  assert.ok(!elements(accountTree).some(n => n.props.href === '/#create-meeting' || n.props.href === '/meetings'));
 });
 
 test('create form has the linked target and preserves guest history and account room navigation', async () => {

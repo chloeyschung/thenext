@@ -17,9 +17,7 @@ export default async function AccountPage() {
     </section>
     <section aria-label="계정 메뉴" className="settings-list">
       <Link href="/account/places" prefetch={false} className="settings-row"><span><span className="block font-semibold">내 장소 설정</span><span className="mt-1 block text-sm text-slate-500">나만의 출발지와 귀가지</span></span><span aria-hidden="true">›</span></Link>
-      <Link href="/meetings" prefetch={false} className="settings-row"><span className="font-semibold">내 모임 보기</span><span aria-hidden="true">›</span></Link>
     </section>
-    <Link href="/#create-meeting" className="secondary-button">모임 만들기</Link>
     <form action={async () => { "use server"; await signOut({ redirectTo: "/" }); }}><button type="submit" className="min-h-11 text-sm text-slate-500 underline underline-offset-4">로그아웃</button></form>
   </main>;
 }

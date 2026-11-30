@@ -23,7 +23,7 @@ test('profile writes require a real session, same-origin JSON, valid trimmed nic
   assert.equal((await (await GET(request(undefined, undefined, undefined, 'GET'), {})).json()).profile.name, 'alice');
 });
 
-test('my page is a profile hub with nested private places, create and logout, without fabricated personal fields', async () => {
+test('my page is a profile hub with nested private places and logout, without duplicate meeting shortcuts or fabricated personal fields', async () => {
   const { default: Account } = load('../src/app/account/page.tsx', {
     'next/link': { default: 'a' }, 'next/navigation': { redirect(path) { throw Error(path); } },
     '@/auth': { auth: async () => ({ user: { id: 'alice' } }), signOut() {} },
@@ -33,7 +33,9 @@ test('my page is a profile hub with nested private places, create and logout, wi
   const tree = await Account();
   assert.match(text(tree), /마이페이지/); assert.match(text(tree), /카카오/); assert.match(text(tree), /로그아웃/);
   assert.ok(elements(tree).some(n => n.props.href === '/account/places' && /내 장소/.test(text(n))));
-  assert.ok(elements(tree).some(n => n.props.href === '/#create-meeting'));
+  assert.ok(!elements(tree).some(n => n.props.href === '/#create-meeting'));
+  assert.ok(!elements(tree).some(n => n.props.href === '/meetings'));
+  assert.doesNotMatch(text(tree), /내 모임 보기|모임 만들기/);
   assert.equal(elements(tree).find(n => n.type === 'profile-editor').props.initialName, '실제 닉네임');
   assert.doesNotMatch(text(tree), /이메일|생년월일|전화번호/);
 });
