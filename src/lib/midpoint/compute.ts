@@ -17,6 +17,7 @@ import { getTransitMinutes } from "../transit";
 import { generateCandidates } from "./candidates";
 import { rankCandidates } from "./score";
 import { normalizeCandidateOptions } from "./options";
+import { proposeRegions, restaurantsInRegions, REGION_CAP, SELECTED_REGION_CAP, RegionSelectionError } from "./regions";
 import { homewardPlan } from "../homeward";
 import { execution, type Execution } from "../protections/execution";
 
@@ -45,7 +46,33 @@ export async function computeMidpoint(
     const home = homewardPlan(participant);
     return [participant, { lat: home.homeLat, lng: home.homeLng }];
   }));
-  const candidates = await generateCandidates(center, normalizeCandidateOptions(options));
+  const normalized = normalizeCandidateOptions(options);
+  if (normalized.kind === "station") return evaluateCandidates(participants, await generateCandidates(center, normalized), TOP_N);
+
+  const endpoints = participants.flatMap(p => [p, { lat: homewardPlan(p).homeLat, lng: homewardPlan(p).homeLng }]);
+  const anchors = (await proposeRegions(center, endpoints)).slice(0, REGION_CAP);
+  const evaluated = await evaluateCandidates(participants, anchors, REGION_CAP);
+  // Never choose a supposedly accessible region solely from straight-line estimates.
+  // Only anchors with actual routes for every participant in both directions compete.
+  const eligible = evaluated.filter(c => c.etas.length === participants.length && c.etas.every(e => !e.estimated));
+  if (!eligible.length) {
+    const legs = evaluated.flatMap(c => c.etas.flatMap(e => [e.outbound, e.homeward]));
+    throw new RegionSelectionError(legs.some(l => l.estimateReason === "quota") ? "quota"
+      : legs.some(l => l.estimateReason === "protection-unavailable") ? "protection-unavailable" : "route-unavailable");
+  }
+  const selected = eligible.slice(0, SELECTED_REGION_CAP);
+  const restaurants = await restaurantsInRegions(selected, normalized.food);
+  const ranked = await evaluateCandidates(participants, restaurants, TOP_N);
+  const regionSelection = {
+    evaluated, selectedIds: selected.map(c => c.id),
+    fallback: anchors.some(c => c.source === "centroid"),
+    partial: eligible.length !== evaluated.length,
+  };
+  return ranked.map(c => ({ ...c, regionSelection }));
+}
+
+/** Across both stages <= 2 * N * (3 region anchors + 5 restaurants) = 16N legs. */
+async function evaluateCandidates(participants: Participant[], candidates: Candidate[], topN: number): Promise<RankedCandidate[]> {
 
   // 왕복 최대 2 × 참여자 N × 후보 M. 두 leg를 순차 실행해 동시성 5를 유지한다.
   const tasks = candidates.flatMap((candidate) =>
@@ -64,7 +91,7 @@ export async function computeMidpoint(
       .map((result) => result.eta),
   }));
 
-  return rankCandidates(grouped, TOP_N);
+  return rankCandidates(grouped, topN);
 }
 
 async function estimateEta(

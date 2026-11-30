@@ -35,17 +35,20 @@ test('compute passes kind to only one candidate stage, preserves complete restau
     '../kakao/mobility': { getDrivingMinutes: async (a, b) => { routes.push([a, b]); return 10; } },
     '../transit': { getTransitMinutes: async () => 20 },
     './candidates': { generateCandidates: async (_c, options) => { kinds.push(options.kind); return [candidate]; } },
+    './regions': { REGION_CAP: 3, SELECTED_REGION_CAP: 2, RegionSelectionError: Error,
+      proposeRegions: async () => { kinds.push('regions'); return [{ id: 'kakao:r', name: '지역역', source: 'station', lat: 37.5, lng: 127 }]; },
+      restaurantsInRegions: async (regions, food) => { kinds.push(['restaurant', regions.map(r => r.id), food]); return [candidate]; } },
     './score': { rankCandidates: (groups) => groups.map(g => ({ ...g.candidate, etas: g.etas })) },
     '../homeward': { homewardPlan: p => ({ homeLat: p.lat + 1, homeLng: p.lng + 1, returnTransportMode: 'car' }) },
     '../protections/execution': { execution: { getStore: () => undefined, run: (_s, fn) => fn() } },
   });
-  const result = await computeMidpoint(people, { kind: 'restaurant' });
-  assert.deepEqual(kinds, ['restaurant']); assert.equal(routes.length, 2);
-  assert.equal(routes[0][1].id, 'kakao:1'); assert.equal(routes[1][0].id, 'kakao:1');
-  assert.equal(routes[1][1].lat, 38.5);
+  const result = await computeMidpoint(people, { kind: 'restaurant', food: '한식' });
+  assert.deepEqual(kinds, ['regions', ['restaurant', ['kakao:r'], '한식']]); assert.equal(routes.length, 4);
+  assert.equal(routes[2][1].id, 'kakao:1'); assert.equal(routes[3][0].id, 'kakao:1');
+  assert.equal(routes[3][1].lat, 38.5);
   assert.equal(result[0].name, candidate.name); assert.equal(result[0].phone, candidate.phone);
   assert.equal(result[0].etas[0].minutes, 20);
-  await computeMidpoint(people, { kind: 'station' }); assert.deepEqual(kinds, ['restaurant', 'station']);
+  await computeMidpoint(people, { kind: 'station' }); assert.equal(kinds.at(-1), 'station'); assert.equal(kinds.length, 3);
 });
 
 test('normalized kind rejects invalid runtime inputs before provider work', () => {

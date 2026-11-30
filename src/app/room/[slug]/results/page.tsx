@@ -5,7 +5,7 @@ import { CandidateCard } from "@/components/CandidateCard";
 import { KakaoMap } from "@/components/KakaoMap";
 import { getRoomBySlug, listParticipants } from "@/lib/db/queries";
 import { protectedResults } from "@/lib/protections/results";
-import { parseCandidateKind } from "@/lib/midpoint/options";
+import { parseCandidateQuery } from "@/lib/midpoint/options";
 
 // API와 동일한 참여자 지문 캐시/방별 lease를 사용한다.
 export const dynamic = "force-dynamic";
@@ -15,10 +15,11 @@ export default async function ResultsPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams?: Promise<{ kind?: string | string[] }>;
+  searchParams?: Promise<{ kind?: string | string[]; food?: string | string[] }>;
 }) {
-  const kind = parseCandidateKind((await searchParams)?.kind);
-  if (!kind) return <main className="mx-auto max-w-md px-6 py-12"><h1>추천 종류를 확인해 주세요</h1><Link prefetch={false} href="?kind=restaurant">식당 추천으로 돌아가기</Link></main>;
+  const options = parseCandidateQuery((await searchParams) ?? {});
+  if (!options) return <main className="mx-auto max-w-md px-6 py-12"><h1>추천 종류 또는 음식종류를 확인해 주세요</h1><p>음식종류는 식당 추천에서 40자 이내로 입력해 주세요.</p><Link prefetch={false} href="?kind=restaurant">식당 추천으로 돌아가기</Link></main>;
+  const { kind, food } = options;
   const { slug } = await params;
   const room = await getRoomBySlug(slug);
   if (!room) notFound();
@@ -42,8 +43,9 @@ export default async function ResultsPage({
     );
   }
 
-  const result = await protectedResults(room.id, participants, { kind });
+  const result = await protectedResults(room.id, participants, options);
   const { candidates } = result;
+  const regionSelection = candidates[0]?.regionSelection;
   if (result.status === "busy" || result.status === "unavailable") {
     return (
       <main className="mx-auto flex max-w-md flex-col gap-6 px-6 py-12 text-center">
@@ -74,14 +76,34 @@ export default async function ResultsPage({
           왕복 합계가 짧은 순서로 골랐어요. 동점이면 전원의 왕복 시간 합이 짧은 곳을 먼저 보여줘요.
         </p>
         <p className="text-xs text-neutral-500">출발지 → 모임 장소 → 귀가지의 경로 비교예요. 실제 출발시각·모임 종료시각·시간표·막차를 예측하지 않아요.</p>
-        {kind === "restaurant" && <p className="text-xs text-neutral-500">중심점 주변 식당 최대 5곳을 이동시간으로 비교해요. 맛·평점 순위가 아니며, 음식 취향은 반영하지 않아요. 영업 여부는 카카오맵에서 확인해 주세요.</p>}
+        {kind === "restaurant" && <>
+          <p className="text-xs text-neutral-500">서로 떨어진 지역 후보 최대 3곳의 왕복 경로를 먼저 비교하고, 선택된 최대 2개 지역 주변 1km에서 식당 최대 5곳을 다시 비교해요. 전체 지역의 최적해나 맛·평점 순위가 아니며, 입력하지 않은 음식 취향은 반영하지 않아요.</p>
+          <form method="get" action={`/room/${slug}/results`} className="space-y-2">
+            <input type="hidden" name="kind" value="restaurant" />
+            <label htmlFor="food" className="block text-sm font-medium">음식종류 (선택)</label>
+            <input id="food" name="food" maxLength={40} defaultValue={food ?? ""} placeholder="예: 한식, 국수, 채식" className="w-full rounded-lg border px-3 py-2" aria-describedby="food-help" />
+            <p id="food-help" className="text-xs text-neutral-500">카카오 음식점 키워드 검색에 반영해요. 메뉴·알레르기·채식 보장은 아니에요. 가격·영업시간·평점 조건은 제공하지 않으니 카카오맵이나 식당에 확인해 주세요.</p>
+            <button type="submit" className="rounded-lg border px-3 py-2 text-sm">조건으로 다시 찾기</button>
+          </form>
+        </>}
       </header>
 
       {quotaLimited && <p role="status" className="text-sm text-amber-700">대중교통 호출량 보호 한도에 도달해 일부 시간은 직선거리 추정치예요. 실제 API 잔여량과는 다를 수 있어요.</p>}
       {protectionUnavailable && <p role="status" className="text-sm text-amber-700">호출량 보호 상태를 확인할 수 없어 대중교통 조회를 차단하고 추정치로 표시했어요.</p>}
       {result.status === "cached" && <p className="text-xs text-neutral-500">최근 10분 이내에 계산한 결과예요. 추정 표시는 캐시에서도 유지돼요.</p>}
+      {kind === "restaurant" && regionSelection && <section aria-label="지역 비교 결과" className="space-y-2 text-sm">
+        <h2 className="font-semibold">1단계 · 지역 왕복 경로 비교</h2>
+        {regionSelection.fallback && <p role="status">주변 역을 찾지 못해 중심점 폴백 한 곳만 비교했어요. 이동하기 가장 좋은 지역이라는 뜻은 아니에요.</p>}
+        {regionSelection.partial && <p role="status">일부 지역은 왕복 경로 조회 불가 또는 호출량 보호로 제외했어요. 전원의 실제 경로가 확인된 지역끼리만 선택했어요.</p>}
+        <ul>{regionSelection.evaluated.map(region => <li key={region.id}>
+          {region.name} · 최장 왕복 {region.maxMinutes}분 · {region.etas.some(eta => eta.estimated) ? "추정 포함 · 선택 제외" : "실제 경로 조회"}
+          {regionSelection.selectedIds.includes(region.id) ? " · 선택" : ""}
+        </li>)}</ul>
+        <h2 className="font-semibold">2단계 · {food ? `${food} 키워드 ` : ""}식당 왕복 경로 비교</h2>
+        <p>아래 시간은 지역 대표점이 아닌 실제 식당 좌표로 다시 조회했어요. 각 구간의 실제·추정 표시는 카드에서 확인해 주세요.</p>
+      </section>}
       <KakaoMap participants={participants} candidates={candidates} />
-      {kind === "restaurant" && candidates.length === 0 && <p role="status" className="text-sm text-neutral-600">주변 8km 이내에서 식당을 찾지 못했어요. 역 주변을 선택하거나 출발지를 확인해 주세요.</p>}
+      {kind === "restaurant" && candidates.length === 0 && <p role="status" className="text-sm text-neutral-600">선택한 지역 주변 1km 이내에서 조건에 맞는 식당을 찾지 못했어요. 음식종류를 비우거나 역 주변을 선택해 주세요.</p>}
 
       <div className="space-y-4">
         {candidates.map((candidate, index) => (

@@ -2,6 +2,7 @@ import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import type { CandidateOptions, Participant, RankedCandidate } from "@/types/domain";
 import { CANDIDATE_POLICY_VERSION, normalizeCandidateOptions } from "../midpoint/options";
+import { RegionSelectionError } from "../midpoint/regions";
 import { computeMidpoint } from "../midpoint/compute";
 import { getTmapCap, protectionStore, type ProtectionStore } from "./store";
 import { execution, type Execution } from "./execution";
@@ -40,7 +41,8 @@ export async function protectedResults(
     })) }));
     if (!(await store.publish(room, fingerprint, owner, candidates))) return busy();
     return completed("ready", candidates, candidateOptions);
-  } catch {
+  } catch (error) {
+    if (error instanceof RegionSelectionError) return { status: "unavailable", candidates: [], message: error.message };
     return { status: "unavailable", candidates: [], message: "호출량 보호 저장소 또는 계산을 사용할 수 없어요. 잠시 후 다시 시도해 주세요." };
   } finally {
     // An expired owner must never release the successor's lock.
@@ -50,7 +52,7 @@ export async function protectedResults(
 
 function completed(status: "ready" | "cached", candidates: RankedCandidate[], options: CandidateOptions): ProtectedResults {
   if (options.kind === "restaurant" && candidates.length === 0) {
-    return { status, candidates, message: "주변 8km 이내에서 식당을 찾지 못했어요. 역 주변을 선택하거나 출발지를 확인해 주세요." };
+    return { status, candidates, message: "선택한 지역 주변 1km 이내에서 조건에 맞는 식당을 찾지 못했어요. 음식종류를 비우거나 역 주변을 선택해 주세요." };
   }
   const etas = candidates.flatMap((candidate) => candidate.etas);
   const message = etas.some((eta) => eta.estimateReason === "quota")
@@ -71,5 +73,5 @@ export function calculationFingerprint(participants: Participant[], provider: st
     .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
   // Preserve provider/budget separation as well as the new candidate policy identity.
   const version = provider === "tmap" && getTmapCap() !== 8 ? `roundtrip-v3:tmap-cap-${getTmapCap()}` : "roundtrip-v3";
-  return createHash("sha256").update(JSON.stringify([version, CANDIDATE_POLICY_VERSION, normalizeCandidateOptions(options).kind, provider, exact])).digest("hex");
+  return createHash("sha256").update(JSON.stringify([version, CANDIDATE_POLICY_VERSION, normalizeCandidateOptions(options), provider, exact])).digest("hex");
 }

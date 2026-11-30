@@ -42,7 +42,7 @@ test('pipeline routes origin → candidate → home with independent modes and r
     return Response.json({ routes: [{ result_code: 0, summary: { duration } }] });
   });
   const p = { ...legacy, id: 'a', homeAddressLabel: '귀가', homeLat: 37.6, homeLng: 127.1, returnTransportMode: 'car' };
-  const result = await computeMidpoint([p]);
+  const result = await computeMidpoint([p], { kind: 'station' });
   assert.deepEqual(result.map(c => c.name), ['B역', 'C역', 'A역']);
   assert.equal(legs.length, 6);
   const eta = result[0].etas[0];
@@ -78,18 +78,18 @@ test('each leg retains its own estimate reason without contaminating successful 
   });
   let cached;
   const store = { read: async () => cached ?? null, acquire: async () => true, isOwner: async () => true, publish: async (_r, _f, _o, value) => { cached = value; return true; }, release: async () => {} };
-  const first = await protectedResults('r', [{ ...legacy, id: 'a' }], { store, compute: computeMidpoint });
+  const first = await protectedResults('r', [{ ...legacy, id: 'a' }], { store, compute: computeMidpoint, kind: 'station' });
   const eta = first.candidates[0].etas[0];
   assert.equal(eta.outbound.estimated, false);
   assert.equal(eta.outbound.estimateReason, undefined);
   assert.equal(eta.homeward.estimated, true);
   assert.equal(eta.homeward.estimateReason, 'quota');
   assert.equal(eta.estimated, true); assert.equal(eta.estimateReason, 'quota');
-  const hit = await protectedResults('r', [{ ...legacy, id: 'a' }], { store, compute: computeMidpoint });
+  const hit = await protectedResults('r', [{ ...legacy, id: 'a' }], { store, compute: computeMidpoint, kind: 'station' });
   assert.equal(hit.status, 'cached'); assert.deepEqual(hit.candidates, first.candidates);
   assert.match(hit.message, /한도/);
   t.mock.method(protectionStore, 'reserve', async () => { throw Error('offline DB down'); });
-  const down = await computeMidpoint([{ ...legacy, id: 'a', transportMode: 'car', returnTransportMode: 'transit' }]);
+  const down = await computeMidpoint([{ ...legacy, id: 'a', transportMode: 'car', returnTransportMode: 'transit' }], { kind: 'station' });
   assert.equal(down[0].etas[0].homeward.estimateReason, 'protection-unavailable');
   assert.equal(down[0].etas[0].outbound.estimateReason, 'route-unavailable');
 });
@@ -122,7 +122,7 @@ test('candidate search center includes both origins and home destinations', asyn
     center = { lat: Number(target.searchParams.get('y')), lng: Number(target.searchParams.get('x')) };
     return Response.json({ documents: [{ id: '1', place_name: 'A역', x: '127', y: '37.5' }, { id: '2', place_name: 'B역', x: '127.01', y: '37.51' }, { id: '3', place_name: 'C역', x: '127.02', y: '37.52' }] });
   });
-  await computeMidpoint([{ ...legacy, id: 'a', homeAddressLabel: '집', homeLat: 37.7, homeLng: 127.2 }]);
+  await computeMidpoint([{ ...legacy, id: 'a', homeAddressLabel: '집', homeLat: 37.7, homeLng: 127.2 }], { kind: 'station' });
   assert.ok(Math.abs(center.lat - 37.6) < 0.000001); assert.ok(Math.abs(center.lng - 127.1) < 0.000001);
 });
 
@@ -142,15 +142,15 @@ test('100 possible roundtrip legs retain concurrency five and shared reservation
   t.mock.method(protectionStore, 'reserve', async () => ++attempts <= 8);
   t.mock.method(globalThis, 'fetch', async (url) => {
     if (String(url).includes('dapi.kakao.com')) {
-      assert.equal(new URL(url).searchParams.get('category_group_code'), 'FD6');
-      return Response.json({ documents: Array.from({ length: 15 }, (_, i) => ({ id: String(i), place_name: `예산 식당 ${i}지점`, x: String(127 + i / 100), y: String(37.5 + i / 100) })) });
+      assert.equal(new URL(url).searchParams.get('category_group_code'), 'SW8');
+      return Response.json({ documents: Array.from({ length: 15 }, (_, i) => ({ id: String(i), place_name: `예산역${i}`, x: String(127 + i / 100), y: String(37.5 + i / 100) })) });
     }
     assert.equal(String(url), 'https://apis.openapi.sk.com/transit/routes/sub');
     requests++; active++; peak = Math.max(peak, active);
     await new Promise(resolve => setTimeout(resolve, 2)); active--;
     return Response.json({ metaData: { plan: { itineraries: [{ totalTime: 600 }] } } });
   });
-  const ranked = await computeMidpoint(Array.from({ length: 10 }, (_, i) => ({ ...legacy, id: String(i) })));
+  const ranked = await computeMidpoint(Array.from({ length: 10 }, (_, i) => ({ ...legacy, id: String(i) })), { kind: 'station' });
   assert.equal(attempts, 100); assert.equal(requests, 8); assert.ok(peak <= 5);
   assert.equal(ranked.length, 3);
   for (const candidate of ranked) for (const eta of candidate.etas) {

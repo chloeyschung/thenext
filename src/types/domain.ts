@@ -43,13 +43,15 @@ export type Room = {
 };
 
 export type CandidateKind = "restaurant" | "station";
-export type CandidateOptions = { kind?: CandidateKind };
+export type CandidateOptions = { kind?: CandidateKind; food?: string };
 
 /** 검색 제공자의 실제 장소. 평점·가격·영업시간 등 미제공 정보는 만들지 않는다. */
 export type Candidate = LatLng & {
   id: string;
   name: string;
   source: "restaurant" | "station" | "area" | "centroid";
+  regionId?: string;
+  regionName?: string;
   kakaoId?: string;
   category?: string;
   address?: string;
@@ -78,7 +80,15 @@ export type ParticipantEta = {
   estimateReason?: "quota" | "protection-unavailable" | "route-unavailable";
 };
 
+export type RegionSelection = {
+  evaluated: Array<Candidate & { etas: ParticipantEta[]; maxMinutes: number; totalMinutes: number }>;
+  selectedIds: string[];
+  fallback: boolean;
+  partial: boolean;
+};
+
 export type RankedCandidate = Candidate & {
+  regionSelection?: RegionSelection;
   etas: ParticipantEta[];
   /** 가장 오래 걸리는 사람의 왕복 합계 (분) — 랭킹 1순위 지표 */
   maxMinutes: number;

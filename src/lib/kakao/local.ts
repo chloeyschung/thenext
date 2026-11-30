@@ -1,5 +1,6 @@
 import "server-only";
 import { guardedFetch } from "../protections/execution";
+import { haversineKm } from "../geo";
 import { kakaoPlaceUrl } from "./place-url";
 
 import type { Candidate, LatLng, PlaceSuggestion } from "@/types/domain";
@@ -9,6 +10,7 @@ const LOCAL_BASE = "https://dapi.kakao.com/v2/local";
 type KakaoPlaceDocument = {
   id: string;
   category_name: string;
+  category_group_code?: string;
   phone: string;
   place_url: string;
   place_name: string;
@@ -68,8 +70,9 @@ export async function searchPlaces(query: string): Promise<PlaceSuggestion[]> {
 }
 
 /** 실제 음식점 후보. 식당명은 공백/지점명을 포함해 원문 그대로 보존한다. */
-export async function searchNearbyRestaurants(center: LatLng, radiusMeters: number): Promise<Candidate[]> {
-  const { documents } = await kakaoGet("/search/category.json", {
+export async function searchNearbyRestaurants(center: LatLng, radiusMeters: number, food?: string): Promise<Candidate[]> {
+  const { documents } = await kakaoGet(food ? "/search/keyword.json" : "/search/category.json", {
+    ...(food ? { query: food } : {}),
     category_group_code: "FD6",
     x: String(center.lng), y: String(center.lat), radius: String(radiusMeters),
     sort: "distance", size: "15",
@@ -77,7 +80,9 @@ export async function searchNearbyRestaurants(center: LatLng, radiusMeters: numb
   const unique = new Map<string, Candidate>();
   for (const doc of documents) {
     const candidate = toCandidate(doc, "restaurant");
-    if (candidate && !unique.has(candidate.id)) unique.set(candidate.id, candidate);
+    if (candidate && (!doc.category_group_code || doc.category_group_code === "FD6")
+      && (!food || haversineKm(center, candidate) <= radiusMeters / 1000)
+      && !unique.has(candidate.id)) unique.set(candidate.id, candidate);
   }
   return [...unique.values()];
 }

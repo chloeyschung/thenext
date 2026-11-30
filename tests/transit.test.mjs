@@ -152,7 +152,7 @@ test("midpoint pipeline uses TMAP by default while retaining Kakao driving ETAs"
     throw new Error("Unexpected URL");
   });
   const { computeMidpoint } = await import("../src/lib/midpoint/compute.ts");
-  const ranked = await computeMidpoint(participants());
+  const ranked = await computeMidpoint(participants(), { kind: 'station' });
   assert.equal(ranked.length, 3);
   assert.equal(transitCalls, 6);
   assert.equal(drivingCalls, 6);
@@ -182,7 +182,7 @@ test("midpoint marks failed TMAP ETAs as estimated and retains finite minimax re
       if (failure === "abort") throw new DOMException("Aborted", "AbortError");
       throw new Error("Network error");
     });
-    const ranked = await computeMidpoint(participants().map((p) => ({ ...p, transportMode: "transit" })));
+    const ranked = await computeMidpoint(participants().map((p) => ({ ...p, transportMode: "transit" })), { kind: 'station' });
     assert.equal(ranked.length, 3, failure);
     assert.equal(transitCalls, failure === "missing-key" ? 0 : 12, failure);
     for (const candidate of ranked) {

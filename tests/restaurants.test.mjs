@@ -103,17 +103,19 @@ test('expired calculation owner cannot send FD6 search requests', async (t) => {
   assert.equal(http.mock.callCount(), 0);
 });
 
-test('zero restaurant results issue no route requests and provider failures never fall back to stations', async (t) => {
+test('zero restaurant results in selected regions issue no restaurant routes and provider failures never fall back to stations', async (t) => {
   const { computeMidpoint } = await import('../src/lib/midpoint/compute.ts');
   process.env.KAKAO_REST_API_KEY = 'offline';
-  let searches = 0;
+  const searches = []; let routes = 0;
   t.mock.method(globalThis, 'fetch', async url => {
     const u = new URL(url);
-    assert.equal(u.hostname, 'dapi.kakao.com'); assert.equal(u.searchParams.get('category_group_code'), 'FD6'); searches++;
-    return Response.json({ documents: [] });
+    if (u.hostname === 'apis-navi.kakaomobility.com') { routes++; return Response.json({ routes: [{ result_code: 0, summary: { duration: 600 } }] }); }
+    assert.equal(u.hostname, 'dapi.kakao.com'); searches.push(u.searchParams.get('category_group_code'));
+    return Response.json({ documents: u.searchParams.get('category_group_code') === 'SW8' ? [{ id: 's', place_name: '단일역', x: '127', y: '37.5' }] : [] });
   });
   assert.deepEqual(await computeMidpoint([{ id: 'a', name: 'A', addressLabel: 'x', lat: center.lat, lng: center.lng, transportMode: 'car' }]), []);
-  assert.equal(searches, 3);
+  assert.deepEqual(searches, ['SW8', 'SW8', 'SW8', 'SW8', 'SW8', 'FD6']);
+  assert.equal(routes, 2);
   t.mock.method(globalThis, 'fetch', async () => new Response('offline', { status: 503 }));
   await assert.rejects(generateCandidates(center));
 });
