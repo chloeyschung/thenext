@@ -34,7 +34,7 @@ export function CandidateCard({ rank, candidate }: Props) {
     </div>
     <details className="mt-3">
       <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-slate-700">참여자별 이동시간 보기</summary>
-      {candidate.phone && <p className="mb-3 text-sm text-slate-500">식당 전화 {candidate.phone}</p>}
+      {candidate.source === "restaurant" && candidate.phone && <p className="mb-3 text-sm text-slate-500">식당 전화 {candidate.phone}</p>}
       <ul className="space-y-4 border-t border-slate-100 pt-3">{sortedEtas.map(eta => <li key={eta.participantId} className="space-y-1">
         <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm"><span className="break-all font-medium">{eta.participantName}</span><span className="tabular-nums">합계 {eta.minutes}분{eta.estimated && " (추정 포함)"}</span></div>
         <Leg label="갈 때" leg={eta.outbound} /><Leg label="돌아올 때" leg={eta.homeward} />
