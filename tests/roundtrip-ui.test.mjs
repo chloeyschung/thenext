@@ -8,7 +8,6 @@ import { NextResponse } from 'next/server.js';
 import { addParticipantSchema } from '../src/lib/validation.ts';
 import { privateJson, writeGuard } from '../src/lib/saved-places/http.ts';
 import * as candidateOptions from '../src/lib/midpoint/options.ts';
-import * as placeUrl from '../src/lib/kakao/place-url.ts';
 import { sharedUiDeps } from './helpers.mjs';
 const nativeRequire = createRequire(import.meta.url);
 function load(file, deps = {}, globals = {}) {
@@ -71,13 +70,13 @@ test('join form defaults home/mode, supports separate searchable home and indepe
 });
 
 test('result card shows leg minutes, modes, reasons and accurate combined estimate', () => {
-  const { CandidateCard } = load('../src/components/CandidateCard.tsx', { '@/lib/kakao/place-url': placeUrl });
+  const { RegionCard } = load('../src/components/RegionCard.tsx');
   const eta = { participantId: 'a', participantName: '검증', transportMode: 'car', minutes: 35, estimated: true,
     outbound: { transportMode: 'car', minutes: 10, estimated: false },
     homeward: { transportMode: 'transit', minutes: 25, estimated: true, estimateReason: 'quota' } };
-  const shown = text(CandidateCard({ rank: 1, candidate: { name: '검증역', maxMinutes: 35, totalMinutes: 35, etas: [eta] } }));
+  const shown = text(RegionCard({ rank: 1, region: { id: 'station:1', name: '검증역', basis: 'station', maxMinutes: 35, totalMinutes: 35, etas: [eta] } }));
   assert.match(shown, /갈 때.*10분/); assert.match(shown, /돌아올 때.*25분.*한도/);
-  assert.match(shown, /합계.*35분.*추정/); assert.match(shown, /자동차/); assert.match(shown, /대중교통/);
+  assert.match(shown, /왕복 35분.*추정/); assert.match(shown, /자동차/); assert.match(shown, /대중교통/);
 });
 
 test('participant POST validates and forwards every home field; legacy request normalized and room GET returns persisted fields', async () => {
@@ -105,8 +104,8 @@ test('room lists separate home and modes and results explain roundtrip minimax w
   const deps = { 'next/link': { default: 'a' }, 'next/navigation': { notFound: () => { throw Error('404'); } },
     '@/lib/midpoint/options': candidateOptions,
     '@/auth': { auth: async () => null }, '@/lib/db/queries': { getRoomBySlug: async () => ({ id: 'r', name: '검증' }), listParticipants: async () => [participant, { ...participant, id: 'b' }] },
-    '@/components/ShareLink': { ShareLink: 'share' }, '@/components/KakaoMap': { KakaoMap: 'map' }, '@/components/CandidateCard': { CandidateCard: 'candidate' },
-    '@/lib/protections/results': { roomStoredResults: async () => ({ status: 'cached', candidates: [], options: { kind: 'restaurant' } }), storedResults: async () => ({ status: 'cached', candidates: [{ etas: [{ estimated: true, estimateReason: 'quota' }] }] }) } };
+    '@/components/ShareLink': { ShareLink: 'share' }, '@/components/KakaoMap': { KakaoMap: 'map' }, '@/components/RegionCard': { RegionCard: 'region' }, '@/components/RestaurantFinder': { RestaurantFinder: 'finder' }, '@/components/RestaurantList': { RestaurantList: 'list' }, '@/components/CalculateResults': { CalculateResults: 'calculate' },
+    '@/lib/protections/results': { storedResults: async () => ({ status: 'cached', candidates: [{ id: 'area:0:0', name: '합성', etas: [{ estimated: true, estimateReason: 'quota' }], maxMinutes: 1 }] }), storedRestaurants: async () => ({ status: 'missing', restaurants: [] }) } };
   const params = Promise.resolve({ slug: 'test' });
   const room = text(await load('../src/components/PlanDetail.tsx', deps).default({ params }));
   assert.match(room, /갈 때.*출발/); assert.match(room, /돌아올 때.*귀가/);

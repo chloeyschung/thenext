@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import type { Participant, RankedCandidate } from "@/types/domain";
+import type { Candidate, Participant } from "@/types/domain";
 
 // 카카오 지도 SDK 는 전역 window.kakao 에 붙는다. MVP 범위에서 필요한 부분만 최소로 선언한다.
 declare global {
@@ -29,10 +29,16 @@ const SDK_ID = "kakao-maps-sdk";
 
 type Props = {
   participants: Participant[];
-  candidates: RankedCandidate[];
+  /** Step-1 regions, numbered in rank order. */
+  regions: Candidate[];
+  /** Step-2 restaurants of the selected region only. */
+  restaurants?: Candidate[];
+  selectedRegionId?: string;
 };
 
-export function KakaoMap({ participants, candidates }: Props) {
+const NO_PLACES: Candidate[] = [];
+
+export function KakaoMap({ participants, regions, restaurants = NO_PLACES, selectedRegionId }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   // SDK 가 이미 로드돼 있으면(같은 세션에서 결과 화면을 다시 열면) 곧바로 준비 완료로 시작한다.
   const [isReady, setIsReady] = useState(
@@ -74,7 +80,7 @@ export function KakaoMap({ participants, candidates }: Props) {
 
     const { maps } = window.kakao;
     const map = new maps.Map(containerRef.current, {
-      center: new maps.LatLng(candidates[0]?.lat ?? 37.5665, candidates[0]?.lng ?? 126.978),
+      center: new maps.LatLng(regions[0]?.lat ?? 37.5665, regions[0]?.lng ?? 126.978),
       level: 7,
     });
 
@@ -92,18 +98,29 @@ export function KakaoMap({ participants, candidates }: Props) {
       }).setMap(map);
     });
 
-    candidates.forEach((candidate, index) => {
-      const position = new maps.LatLng(candidate.lat, candidate.lng);
+    regions.forEach((region, index) => {
+      const position = new maps.LatLng(region.lat, region.lng);
+      bounds.extend(position);
+      const color = region.id === selectedRegionId ? "#2563eb" : "#1e293b";
+      new maps.CustomOverlay({
+        map,
+        position,
+        content: `<div style="display:flex;align-items:center;gap:4px;padding:4px 10px;border-radius:9999px;background:${color};color:#fff;font-size:13px;font-weight:600;white-space:nowrap"><span>${index + 1}</span><span>${escapeHtml(region.name)}</span></div>`,
+      }).setMap(map);
+    });
+
+    restaurants.forEach((place) => {
+      const position = new maps.LatLng(place.lat, place.lng);
       bounds.extend(position);
       new maps.CustomOverlay({
         map,
         position,
-        content: `<div style="display:flex;align-items:center;gap:4px;padding:4px 10px;border-radius:9999px;background:#171717;color:#fff;font-size:13px;font-weight:600;white-space:nowrap"><span>${index + 1}</span><span>${escapeHtml(candidate.name)}</span></div>`,
+        content: `<div title="${escapeHtml(place.name)}" style="padding:2px 6px;border-radius:8px;background:#eff6ff;border:1px solid #93c5fd;color:#1d4ed8;font-size:11px;white-space:nowrap">${escapeHtml(place.name)}</div>`,
       }).setMap(map);
     });
 
     map.setBounds(bounds);
-  }, [isReady, participants, candidates]);
+  }, [isReady, participants, regions, restaurants, selectedRegionId]);
 
   if (hasError) {
     return (

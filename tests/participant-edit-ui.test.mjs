@@ -23,7 +23,7 @@ test('plan page passes the session viewer and mounts actions only on manageable 
   'next/link':{default:'a'},'next/navigation':{notFound(){throw Error('404')}},'@/components/ShareLink':{ShareLink:'share'},
   '@/auth':{auth:async()=>({user:{id:'viewer'}})},'@/components/ParticipantActions':{ParticipantActions:'participant-actions'},
   '@/lib/db/queries':{getRoomPlan:async()=>({id:planId,roomId:'room',name:'저녁',scheduledDate:null,scheduledTime:null}),listParticipants:async(...x)=>{calls.push(x);return people;}},
-  '@/lib/protections/results':{roomStoredResults:async()=>({status:'missing',candidates:[]})},
+  '@/lib/protections/results':{storedResults:async()=>({status:'missing',candidates:[]})},
  });
  const tree=await Plan({params:Promise.resolve({slug:'roomSlug',planId})});
  assert.deepEqual(calls[0],['room',planId,'viewer']);

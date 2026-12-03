@@ -45,14 +45,22 @@ export type Room = {
   createdAt: string;
 };
 
-export type CandidateKind = "restaurant" | "station";
-export type CandidateOptions = { kind?: CandidateKind; food?: string };
+/** Step 2 selection: a region from the saved step-1 snapshot plus an optional food keyword. */
+export type RestaurantQuery = { region: string; food?: string };
 
 /** 검색 제공자의 실제 장소. 평점·가격·영업시간 등 미제공 정보는 만들지 않는다. */
 export type Candidate = LatLng & {
   id: string;
   name: string;
   source: "restaurant" | "station" | "area" | "centroid";
+  /** How a region was proposed: dense FD6 commercial area, station fallback, or centroid fallback. */
+  basis?: "commercial" | "station" | "centroid";
+  /** Kakao FD6 total inside the 1 km commercial cell. */
+  placeCount?: number;
+  /** Provider station name within 500 m of a commercial area center. */
+  nearStation?: string;
+  /** Restaurant distance from the region center (Kakao-provided or straight-line). */
+  distanceMeters?: number;
   regionId?: string;
   regionName?: string;
   kakaoId?: string;
@@ -83,15 +91,7 @@ export type ParticipantEta = {
   estimateReason?: "quota" | "protection-unavailable" | "route-unavailable";
 };
 
-export type RegionSelection = {
-  evaluated: Array<Candidate & { etas: ParticipantEta[]; maxMinutes: number; totalMinutes: number }>;
-  selectedIds: string[];
-  fallback: boolean;
-  partial: boolean;
-};
-
 export type RankedCandidate = Candidate & {
-  regionSelection?: RegionSelection;
   etas: ParticipantEta[];
   /** 가장 오래 걸리는 사람의 왕복 합계 (분) — 랭킹 1순위 지표 */
   maxMinutes: number;

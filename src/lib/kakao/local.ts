@@ -16,13 +16,18 @@ type KakaoPlaceDocument = {
   place_name: string;
   road_address_name: string;
   address_name: string;
+  /** Meters from the x/y search center, as a string; absent for rect searches. */
+  distance?: string;
   x: string; // 경도
   y: string; // 위도
 };
 
 type KakaoSearchResponse = {
   documents: KakaoPlaceDocument[];
+  meta?: { total_count?: unknown };
 };
+
+type KakaoRegionDocument = { region_type?: unknown; region_3depth_name?: unknown };
 
 function restKey(): string {
   const key = process.env.KAKAO_REST_API_KEY;
@@ -48,7 +53,33 @@ async function kakaoGet(path: string, params: Record<string, string>) {
     );
   }
 
-  return (await response.json()) as KakaoSearchResponse;
+  const data = (await response.json()) as KakaoSearchResponse;
+  if (!data || !Array.isArray(data.documents)) throw new Error("카카오 로컬 API 응답 형식 오류");
+  return data;
+}
+
+/**
+ * Commercial density probe: FD6 places inside one rectangle (`west,south,east,north`).
+ * One call; `total` is Kakao's own count, `places` the first page of real places.
+ */
+export async function countRestaurantsInRect(rect: string): Promise<{ total: number; places: Candidate[] }> {
+  const data = await kakaoGet("/search/category.json", { category_group_code: "FD6", rect, size: "15" });
+  const places = data.documents.flatMap(doc => {
+    const candidate = toCandidate(doc, "restaurant");
+    return candidate && (!doc.category_group_code || doc.category_group_code === "FD6") ? [candidate] : [];
+  });
+  const total = Number(data.meta?.total_count);
+  return { total: Number.isInteger(total) && total >= 0 ? total : places.length, places };
+}
+
+/** 행정동(H) first, then 법정동(B). Only provider-returned names; never invented. */
+export async function regionName(point: LatLng): Promise<string | undefined> {
+  const data = await kakaoGet("/geo/coord2regioncode.json", { x: String(point.lng), y: String(point.lat) }) as unknown as { documents: KakaoRegionDocument[] };
+  const pick = (type: string) => data.documents.find(doc => doc.region_type === type)?.region_3depth_name;
+  for (const name of [pick("H"), pick("B")]) {
+    if (typeof name === "string" && name.trim() && name.length <= 30 && !/[\u0000-\u001f\u007f<>]/u.test(name)) return name.trim();
+  }
+  return undefined;
 }
 
 function toSuggestion(doc: KakaoPlaceDocument): PlaceSuggestion {
@@ -79,7 +110,9 @@ export async function searchNearbyRestaurants(center: LatLng, radiusMeters: numb
   });
   const unique = new Map<string, Candidate>();
   for (const doc of documents) {
-    const candidate = toCandidate(doc, "restaurant");
+    const found = toCandidate(doc, "restaurant");
+    const distance = Number(doc.distance);
+    const candidate = found && doc.distance && Number.isFinite(distance) && distance >= 0 ? { ...found, distanceMeters: Math.round(distance) } : found;
     if (candidate && (!doc.category_group_code || doc.category_group_code === "FD6")
       && (!food || haversineKm(center, candidate) <= radiusMeters / 1000)
       && !unique.has(candidate.id)) unique.set(candidate.id, candidate);
@@ -131,19 +164,3 @@ export async function searchNearbyStations(
   });
 }
 
-/** 역이 전혀 없을 때 쓰는 폴백 — 중심점 주변의 동네/지역명 */
-export async function searchNearbyAreas(center: LatLng): Promise<Candidate[]> {
-  const { documents } = await kakaoGet("/search/keyword.json", {
-    query: "번화가",
-    x: String(center.lng),
-    y: String(center.lat),
-    radius: "10000",
-    sort: "distance",
-    size: "5",
-  });
-
-  return documents.flatMap((doc) => {
-    const candidate = toCandidate(doc, "area");
-    return candidate ? [candidate] : [];
-  });
-}

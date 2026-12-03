@@ -1,6 +1,9 @@
 import "server-only";
 import { sql } from "@vercel/postgres";
-import type { CandidateOptions, RankedCandidate } from "@/types/domain";
+import type { Candidate } from "@/types/domain";
+
+/** Additive options metadata. Legacy rows hold `{ kind, food }` or null and are never reinterpreted. */
+export type SavedOptions = { step: "regions" } | { step: "restaurants"; region: string; food?: string } | Record<string, unknown>;
 
 export const CACHE_SECONDS = 600; // Legacy cache migration only; saved results never expire.
 export const LEASE_SECONDS = 180;
@@ -10,7 +13,8 @@ export function getTmapCap(value = process.env.TMAP_ROLLING_24H_CAP): number {
   return value && /^[1-9]\d*$/.test(value) && Number(value) <= 500 ? Number(value) : TMAP_CAP;
 }
 export const TMAP_SCOPE = "tmap:summary";
-export type SavedResult = { candidates: RankedCandidate[]; computedAt: string; options?: CandidateOptions | null };
+/** Region snapshots hold RankedCandidate[]; restaurant snapshots hold unrouted Candidate[]. */
+export type SavedResult = { candidates: Candidate[]; computedAt: string; options?: SavedOptions | null };
 
 export interface ProtectionStore {
   reserve(scope?: string): Promise<boolean>;

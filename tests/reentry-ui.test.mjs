@@ -20,13 +20,13 @@ test('browser recent history renders untrusted names as text, safe relative link
 test('room reentry shows pending then result availability without computing or prefetching results', async () => {
   for (const count of [1, 2]) {
     const { default: RoomPage } = load('../src/components/PlanDetail.tsx', {
-      '@/lib/protections/results': { roomStoredResults: async () => ({status: 'cached', candidates: [], options: { kind: 'station' }}) },
+      '@/lib/protections/results': { storedResults: async () => ({status: 'cached', candidates: [], options: { kind: 'station' }}) },
       'next/link': { default: 'a' }, 'next/navigation': { notFound() { throw Error('404'); } },
       '@/components/ShareLink': { ShareLink: 'share-link' },
       '@/lib/db/queries': { getRoomBySlug: async () => ({ id: 'room', name: '금요일' }), listParticipants: async () => Array.from({ length: count }, (_, i) => ({ id: String(i), name: '합성', transportMode: 'transit' })) },
     });
     const tree = await RoomPage({ params: Promise.resolve({ slug: 'aB234xyz' }) });
-    const result = elements(tree).find(n => n.props.href === '/room/aB234xyz/results?kind=station');
+    const result = elements(tree).find(n => n.props.href === '/room/aB234xyz/results');
     if (count < 2) { assert.equal(result, undefined); assert.match(text(tree), /참여자를 기다리고 있어요/); }
     else { assert.ok(result); assert.equal(result.props.prefetch, false); }
   }

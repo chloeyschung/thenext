@@ -35,14 +35,15 @@ export function durableStore() {
 test('saved results include computedAt, survive ten minutes, and reuse condition A after B', async () => {
   const store = durableStore(); let calls = 0;
   const compute = async () => { calls++; return []; };
-  const a = await results.protectedResults('r', people, { store, compute, food: '한식' });
+  const other = people.map(p => ({ ...p, lat: p.lat + 0.01 }));
+  const a = await results.protectedResults('r', people, { store, compute });
   assert.ok(Number.isFinite(Date.parse(a.computedAt)), 'actual completion timestamp missing');
-  await results.protectedResults('r', people, { store, compute, food: '중식' });
+  await results.protectedResults('r', other, { store, compute });
   store.advance(600001);
-  const hit = await results.storedResults('r', people, { store, food: '한식' });
+  const hit = await results.storedResults('r', people, { store });
   assert.equal(hit.status, 'cached'); assert.equal(hit.computedAt, a.computedAt);
   assert.deepEqual(hit.candidates, []);
-  assert.equal((await results.protectedResults('r', people, { store, compute, food: '한식' })).status, 'cached');
+  assert.equal((await results.protectedResults('r', people, { store, compute })).status, 'cached');
   assert.equal(calls, 2);
 });
 

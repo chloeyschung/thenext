@@ -13,7 +13,7 @@ test('persistent room overview lists independent dated/undated plans and verifie
  assert.doesNotMatch(text(tree),/출발지|귀가지|채팅/);
 });
 test('plan detail scopes links, empty attendance, share, explicit calculation and contextual room back link',async()=>{
- const calls=[]; const deps={'next/link':{default:'a'},'next/navigation':{notFound(){throw Error('404');}},'@/components/ShareLink':{ShareLink:'share'},'@/components/CalculateResults':{CalculateResults:'calculate'},'@/components/PlanEditor':{PlanEditor:'editor'},'@/auth':{auth:async()=>null},'@/lib/db/queries':{getRoomPlan:async()=>({id:planId,roomId:'room',name:'저녁 약속',scheduledDate:null,scheduledTime:null}),listParticipants:async(...x)=>{calls.push(x);return[{id:'a'},{id:'b'}];}},'@/lib/protections/results':{roomStoredResults:async(id)=>{assert.equal(id,planId);return{status:'missing',candidates:[]};}}};
+ const calls=[]; const deps={'next/link':{default:'a'},'next/navigation':{notFound(){throw Error('404');}},'@/components/ShareLink':{ShareLink:'share'},'@/components/CalculateResults':{CalculateResults:'calculate'},'@/components/PlanEditor':{PlanEditor:'editor'},'@/auth':{auth:async()=>null},'@/lib/db/queries':{getRoomPlan:async()=>({id:planId,roomId:'room',name:'저녁 약속',scheduledDate:null,scheduledTime:null}),listParticipants:async(...x)=>{calls.push(x);return[{id:'a'},{id:'b'}];}},'@/lib/protections/results':{storedResults:async(id)=>{assert.equal(id,planId);return{status:'missing',candidates:[]};}}};
  const tree=await load('../src/components/PlanDetail.tsx',deps).default({params:Promise.resolve({slug,planId})});
  assert.deepEqual(calls,[['room',planId]]);assert.match(text(tree),/일시 미정/);
  const links=elements(tree).filter(n=>n.props.href);assert.ok(links.some(n=>n.props.href===`/room/${slug}`));assert.equal(links.some(n=>n.props.href===`/room/${slug}/plans/${planId}/join`),false,"sharing and the input-mode switch already provide self entry");assert.ok(links.some(n=>n.props.href===`/room/${slug}/plans/${planId}/add`));
@@ -22,8 +22,8 @@ test('plan detail scopes links, empty attendance, share, explicit calculation an
 });
 test('actual plan calculate POST uses plan endpoint and navigates to same plan only after success',async()=>{
  let url; const paths=[];const {CalculateResults}=load('../src/components/CalculateResults.tsx',{'next/navigation':{useRouter:()=>({push:x=>paths.push(x)})},react:{useState:v=>[v,()=>{}],useRef:()=>({current:false})}},{fetch:async(u)=>{url=u;return{ok:true,json:async()=>({status:'ready'})};}});
- const resultHref=`/room/${slug}/plans/${planId}/results?kind=station`;
- const tree=CalculateResults({slug,planId,hasSavedResult:false,options:{kind:'station'},resultsHref:resultHref});
+ const resultHref=`/room/${slug}/plans/${planId}/results`;
+ const tree=CalculateResults({slug,planId,hasSavedResult:false,resultsHref:resultHref});
  await elements(tree).find(n=>n.type==='button').props.onClick();assert.equal(url,`/api/rooms/${slug}/plans/${planId}/results`);assert.deepEqual(paths,[resultHref]);
 });
 

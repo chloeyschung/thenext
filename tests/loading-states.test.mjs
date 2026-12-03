@@ -19,11 +19,12 @@ test('results route streams a read-only saved-results loading skeleton, never im
   assert.doesNotMatch(text(tree), /%|·/, 'no fake percentage or dot-joined copy');
 });
 
-test('food search submits through client navigation so the loading skeleton appears, without prefetching', () => {
-  const source = readFileSync(new URL('../src/app/room/[slug]/results/page.tsx', import.meta.url), 'utf8');
-  assert.match(source, /import Form from "next\/form"/);
-  assert.match(source, /<Form[^>]*prefetch=\{false\}/);
-  assert.doesNotMatch(source, /<form method="get"/);
+test('restaurant search is an explicit POST, then client navigation to the saved snapshot, never a prefetch', () => {
+  const page = readFileSync(new URL('../src/app/room/[slug]/results/page.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(page, /<form method="get"|next\/form/);
+  const finder = readFileSync(new URL('../src/components/RestaurantFinder.tsx', import.meta.url), 'utf8');
+  assert.match(finder, /method: "POST"/); assert.match(finder, /router\.push\(/); assert.match(finder, /<Spinner \/>/);
+  assert.match(finder, /aria-busy=\{pending\}/);
 });
 
 test('busy buttons show a decorative spinner while keeping a readable label', () => {

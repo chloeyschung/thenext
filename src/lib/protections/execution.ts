@@ -16,9 +16,13 @@ export function markQuotaDenied(unavailable = false): void {
   }
 }
 
+export class LeaseExpiredError extends Error {
+  constructor() { super("Calculation lease expired"); }
+}
+
 export async function assertCalculationOwner(): Promise<void> {
   const current = execution.getStore();
-  if (current && !(await current.assertOwner())) throw new Error("Calculation lease expired");
+  if (current && !(await current.assertOwner())) throw new LeaseExpiredError();
 }
 
 /** No global fetch mutation. Room leases are fenced before every bounded outbound call. */

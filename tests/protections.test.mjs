@@ -38,7 +38,7 @@ function memoryStore() {
   };
 }
 
-const result = [{ name: 'station', lat: 37, lng: 127, source: 'station', etas: [{ participantId: 'a', participantName: 'A', transportMode: 'transit', minutes: 20, estimated: false }], maxMinutes: 20, totalMinutes: 20 }];
+const result = [{ id: 'station:1', name: 'station', lat: 37, lng: 127, source: 'station', etas: [{ participantId: 'a', participantName: 'A', transportMode: 'transit', minutes: 20, estimated: false }], maxMinutes: 20, totalMinutes: 20 }];
 
 test('shared durable results prevent repeated computation; exact changes separate stored results', async () => {
   const { protectedResults } = await import('../src/lib/protections/results.ts');

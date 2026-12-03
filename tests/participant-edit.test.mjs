@@ -119,17 +119,17 @@ test('after edit the old saved result stays stored but no longer matches, so the
  const {client,store}=await setup();
  try{
   await client.exec(await readFile(new URL('../scripts/saved-results.sql',import.meta.url),'utf8'));
-  const {load}=await import('./helpers.mjs');const {roomStoredResults,protectedResults}=await import('../src/lib/protections/results.ts');
+  const {load}=await import('./helpers.mjs');const {storedResults,protectedResults}=await import('../src/lib/protections/results.ts');
   const sql=async(parts,...values)=>{const q=parts.reduce((s,p,i)=>s+(i?'$'+i:'')+p,'');const r=await client.query(q,values);return{rows:r.rows,rowCount:r.rows.length};};
   const {protectionStore}=load('../src/lib/protections/store.ts',{'server-only':{},'@vercel/postgres':{sql}},{process});
   const {createPlanStore}=await import('../src/lib/plans/store.ts');const plans=createPlanStore(drizzle(client));
   const people=async()=>(await plans.attendees(room,room)).map(r=>({...r,isMember:Boolean(r.participantUserId)}));
-  await protectedResults(room,await people(),{store:protectionStore,kind:'restaurant',compute:async()=>[]});
-  assert.equal((await roomStoredResults(room,await people(),{store:protectionStore})).status,'cached');
+  await protectedResults(room,await people(),{store:protectionStore,compute:async()=>[]});
+  assert.equal((await storedResults(room,await people(),{store:protectionStore})).status,'cached');
   const saved=await rows(client,'saved_calculation_results');const quota=await rows(client,'api_quota_windows');
   await store.edit(room,room,manual,edit);
   let computes=0;
-  assert.equal((await roomStoredResults(room,await people(),{store:protectionStore,compute:async()=>{computes++;return[];}})).status,'missing');
+  assert.equal((await storedResults(room,await people(),{store:protectionStore,compute:async()=>{computes++;return[];}})).status,'missing');
   assert.equal(computes,0);
   assert.deepEqual(await rows(client,'saved_calculation_results'),saved);assert.deepEqual(await rows(client,'api_quota_windows'),quota);
  }finally{await client.close();}

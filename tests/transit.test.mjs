@@ -152,7 +152,7 @@ test("midpoint pipeline uses TMAP by default while retaining Kakao driving ETAs"
     throw new Error("Unexpected URL");
   });
   const { computeMidpoint } = await import("../src/lib/midpoint/compute.ts");
-  const ranked = await computeMidpoint(participants(), { kind: 'station' });
+  const ranked = await computeMidpoint(participants());
   assert.equal(ranked.length, 3);
   assert.equal(transitCalls, 6);
   assert.equal(drivingCalls, 6);
@@ -165,7 +165,7 @@ test("midpoint pipeline uses TMAP by default while retaining Kakao driving ETAs"
   }
 });
 
-test("midpoint marks failed TMAP ETAs as estimated and retains finite minimax results", async (t) => {
+test("all-failed TMAP legs stop the region comparison instead of publishing straight-line estimates", async (t) => {
   process.env.KAKAO_REST_API_KEY = "test-only-kakao-key";
   const { computeMidpoint } = await import("../src/lib/midpoint/compute.ts");
   for (const failure of ["missing-key", "http-429", "no-route", "invalid-duration", "network", "abort"]) {
@@ -182,18 +182,27 @@ test("midpoint marks failed TMAP ETAs as estimated and retains finite minimax re
       if (failure === "abort") throw new DOMException("Aborted", "AbortError");
       throw new Error("Network error");
     });
-    const ranked = await computeMidpoint(participants().map((p) => ({ ...p, transportMode: "transit" })), { kind: 'station' });
-    assert.equal(ranked.length, 3, failure);
+    await assert.rejects(computeMidpoint(participants().map((p) => ({ ...p, transportMode: "transit" }))), /왕복 경로/, failure);
     assert.equal(transitCalls, failure === "missing-key" ? 0 : 12, failure);
-    for (const candidate of ranked) {
-      assert.equal(Number.isFinite(candidate.maxMinutes), true);
-      for (const eta of candidate.etas) {
-        assert.equal(eta.estimated, true, failure);
-        assert.equal(Number.isFinite(eta.minutes) && eta.minutes > 0, true, failure);
-      }
-    }
-    assert.deepEqual(ranked.map((c) => c.maxMinutes), ranked.map((c) => c.maxMinutes).toSorted((a, b) => a - b));
   }
+});
+
+test("partly failed TMAP legs keep finite labeled estimates, fully routed regions first", async (t) => {
+  process.env.KAKAO_REST_API_KEY = "test-only-kakao-key";
+  process.env.TMAP_APP_KEY = "test-only-tmap-key";
+  const { computeMidpoint } = await import("../src/lib/midpoint/compute.ts");
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    if (String(url).startsWith("https://dapi.kakao.com/")) return stationResponse();
+    // Region at 37.53 (테스트C역) fails for everyone; the others route normally.
+    const body = JSON.parse(init.body);
+    if (body.endY === "37.53" || body.startY === "37.53") return responseWithStatus(500);
+    return response(1800);
+  });
+  const ranked = await computeMidpoint(participants().map((p) => ({ ...p, transportMode: "transit" })));
+  assert.equal(ranked.length, 3);
+  assert.equal(ranked.at(-1).name, "테스트C역");
+  assert.ok(ranked.at(-1).etas.every((eta) => eta.estimated && Number.isFinite(eta.minutes) && eta.minutes > 0));
+  assert.ok(ranked.slice(0, 2).every((c) => c.etas.every((eta) => !eta.estimated)));
 });
 
 test("explicit tmap and empty provider use TMAP, never auto-failing over to ODsay", async (t) => {

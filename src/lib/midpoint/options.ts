@@ -1,30 +1,35 @@
-import type { CandidateKind, CandidateOptions } from "@/types/domain";
+import type { RestaurantQuery } from "@/types/domain";
 
-/** Missing means restaurant; invalid/duplicate query values must never silently choose a mode. */
-export function parseCandidateKind(value: unknown): CandidateKind | undefined {
-  if (value === undefined || value === null) return "restaurant";
-  return value === "restaurant" || value === "station" ? value : undefined;
+/** Region IDs produced by proposeRegions: commercial grid cell, Kakao station ID, or centroid. */
+const REGION_ID = /^(?:area:-?\d{1,2}:-?\d{1,2}|station:\d{1,20}|centroid)$/;
+
+export function isRegionId(value: unknown): value is string {
+  return typeof value === "string" && REGION_ID.test(value);
 }
 
-export function normalizeCandidateOptions(options: CandidateOptions = {}): { kind: CandidateKind; food?: string } {
-  const kind = parseCandidateKind(options.kind);
-  if (!kind) throw new Error("추천 종류는 restaurant 또는 station이어야 해요.");
-  const raw = options.food;
-  if (raw !== undefined && (typeof raw !== "string" || raw.length > 160 || /[\u0000-\u001f\u007f]/u.test(raw))) {
+/** Optional food keyword: NFC, trimmed, single-spaced, at most 40 characters, no control characters. */
+export function normalizeFood(raw: unknown): string | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw !== "string" || raw.length > 160 || /[\u0000-\u001f\u007f]/u.test(raw)) {
     throw new Error("음식종류는 제어문자 없이 40자 이내로 입력해 주세요.");
   }
-  const food = raw?.normalize("NFC").trim().replace(/\s+/gu, " ");
-  if (food && (food.length > 40 || kind !== "restaurant")) throw new Error("음식종류는 식당 추천에서 40자 이내로 입력해 주세요.");
-  return { kind, ...(food ? { food } : {}) };
+  const food = raw.normalize("NFC").trim().replace(/\s+/gu, " ");
+  if (food.length > 40) throw new Error("음식종류는 40자 이내로 입력해 주세요.");
+  return food || undefined;
 }
 
-/** One query parser for the server page and API; arrays (including duplicates) fail closed. */
-export function parseCandidateQuery(query: { kind?: unknown; food?: unknown }): ReturnType<typeof normalizeCandidateOptions> | undefined {
-  const kind = parseCandidateKind(query.kind);
-  if (!kind) return undefined;
-  try { return normalizeCandidateOptions({ kind, food: query.food as string | undefined }); }
-  catch { return undefined; }
+/**
+ * One query parser for the server page and API. `{}` means the region list only.
+ * Legacy `kind` links are ignored; arrays, unknown region formats and invalid food fail closed.
+ */
+export function parseResultsQuery(query: { region?: unknown; food?: unknown }): Partial<RestaurantQuery> | undefined {
+  if (query.region === undefined || query.region === null) return {};
+  if (!isRegionId(query.region)) return undefined;
+  try {
+    const food = normalizeFood(query.food);
+    return { region: query.region, ...(food ? { food } : {}) };
+  } catch { return undefined; }
 }
 
-/** Increment when shortlist/normalization semantics change; never reuse station-only payloads. */
-export const CANDIDATE_POLICY_VERSION = "candidates-v2-regions3-top2-fd6-1km-food";
+/** Increment when region/restaurant semantics change; old station/restaurant payloads never match. */
+export const CANDIDATE_POLICY_VERSION = "candidates-v3-commercial-grid21-regions3-two-step";

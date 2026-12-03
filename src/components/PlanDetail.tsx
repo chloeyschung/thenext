@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ShareLink } from "@/components/ShareLink";
 import { CalculateResults } from "@/components/CalculateResults";
 import { getRoomBySlug, getRoomPlan, listParticipants } from "@/lib/db/queries";
-import { roomStoredResults } from "@/lib/protections/results";
+import { storedResults } from "@/lib/protections/results";
 import type { Participant } from "@/types/domain";
 
 import { planWhen, planPath } from "@/lib/plans/input";
@@ -33,11 +33,9 @@ export default async function RoomPage({
   const viewerId = planId ? (await auth())?.user?.id : undefined;
   const participants = await listParticipants(room.roomId ?? room.id, room.id, ...(viewerId ? [viewerId] : []));
   const canSeeResults = participants.length >= 2;
-  // Selection is read-only and revalidates the current participant/provider fingerprint.
-  const saved = canSeeResults ? await roomStoredResults(room.id, participants) : null;
-  const options = saved?.options ?? { kind: "restaurant" as const };
-  const query = new URLSearchParams({ kind: options.kind ?? "restaurant", ...(options.food ? { food: options.food } : {}) });
-  const resultsHref = `${base}/results?${query}`;
+  // Read-only lookup of the region snapshot for the current participant/provider fingerprint.
+  const saved = canSeeResults ? await storedResults(room.id, participants) : null;
+  const resultsHref = `${base}/results`;
 
   return (
     <main className="app-page room-page">
@@ -52,7 +50,7 @@ export default async function RoomPage({
       </header>
 
       {planId && plan && <div className="space-y-3"><p className="text-sm font-medium text-slate-600">{planWhen(plan)}</p><PlanEditor slug={slug} planId={planId} initial={{ name: room.name, scheduledDate: plan.scheduledDate, scheduledTime: plan.scheduledTime }} /></div>}
-      <p role="status" className="rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-800">{canSeeResults ? saved?.status === "cached" ? "함께 갈 장소 추천이 준비됐어요." : "이제 함께 갈 장소를 찾아볼 수 있어요." : "참여자를 기다리고 있어요. 2명 이상 입력하면 만날 곳을 찾을 수 있어요."}</p>
+      <p role="status" className="rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-800">{canSeeResults ? saved?.status === "cached" ? "만나기 좋은 지역을 찾아 뒀어요." : "이제 만날 지역을 찾아볼 수 있어요." : "참여자를 기다리고 있어요. 2명 이상 입력하면 만날 곳을 찾을 수 있어요."}</p>
       <ShareLink slug={slug} invitePath={planId ? `${base}/join` : undefined} refreshStatus />
 
       <section className="space-y-3">
@@ -83,17 +81,17 @@ export default async function RoomPage({
       <div className="space-y-3">
 
         {canSeeResults ? saved?.status === "missing" ? (
-          <CalculateResults slug={slug} planId={planId} options={options} hasSavedResult={false} resultsHref={resultsHref} />
+          <CalculateResults slug={slug} planId={planId} hasSavedResult={false} resultsHref={resultsHref} />
         ) : saved?.status === "cached" ? (
           <Link
             href={resultsHref}
             prefetch={false}
             className="primary-button w-full"
           >
-            추천 결과 보기
+            지역 결과 보기
           </Link>
         ) : (
-          <div className="space-y-3"><p role="status" className="text-sm text-slate-600">저장된 추천을 확인하지 못했어요. 새 추천은 실행하지 않았어요.</p><a href={base} className="secondary-button w-full">다시 확인하기</a></div>
+          <div className="space-y-3"><p role="status" className="text-sm text-slate-600">저장된 결과를 확인하지 못했어요. 새 계산은 실행하지 않았어요.</p><a href={base} className="secondary-button w-full">다시 확인하기</a></div>
         ) : (
           <p className="text-center text-sm text-neutral-500">
             2명 이상 입력하면 결과를 볼 수 있어요.
