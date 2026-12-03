@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "../db/client";
 import { participantBatches, participants, plans, roomMemberships } from "../db/schema";
 import { manualBatchSchema, type ManualBatchInput } from "./input";
+import { editParticipantSchema } from "../validation";
 export function createParticipantBatchStore(database: typeof db) {
   return { async add(roomId: string, planId: string, input: ManualBatchInput, userId?: string) {
     const parsed = manualBatchSchema.parse(input);
@@ -29,3 +30,39 @@ export function createParticipantBatchStore(database: typeof db) {
   } };
 }
 export const participantBatchStore = createParticipantBatchStore(db);
+
+export type ParticipantMutation = { status: "ok" } | { status: "not_found" } | { status: "forbidden" };
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/**
+ * Edit/delete one attendee inside its room plan. Account-linked rows belong to that
+ * account only; unlinked (guest/manual) rows follow the room-link capability.
+ * Identity comes from the caller's server session, never the request body.
+ */
+export function createParticipantEditStore(database: typeof db) {
+  async function mutate(roomId: string, planId: string, participantId: string, userId: string | undefined, write: (tx: Parameters<Parameters<typeof database.transaction>[0]>[0]) => Promise<unknown>): Promise<ParticipantMutation> {
+    if (![roomId, planId, participantId].every(id => uuidPattern.test(id))) return { status: "not_found" };
+    return database.transaction(async tx => {
+      const [row] = await tx.select({ owner: participants.participantUserId }).from(participants)
+        .where(and(eq(participants.id, participantId), eq(participants.roomId, roomId), eq(participants.planId, planId))).for("update");
+      if (!row) return { status: "not_found" } as const;
+      if (row.owner && row.owner !== userId) return { status: "forbidden" } as const;
+      await write(tx);
+      // Real mutation time feeds plan and room "last updated" ordering.
+      await tx.update(plans).set({ updatedAt: new Date() }).where(and(eq(plans.roomId, roomId), eq(plans.id, planId)));
+      return { status: "ok" } as const;
+    });
+  }
+  const scope = (roomId: string, planId: string, participantId: string) => and(eq(participants.id, participantId), eq(participants.roomId, roomId), eq(participants.planId, planId));
+  return {
+    async edit(roomId: string, planId: string, participantId: string, input: unknown, userId?: string) {
+      const fields = editParticipantSchema.parse(input);
+      return mutate(roomId, planId, participantId, userId, tx => tx.update(participants).set(fields).where(scope(roomId, planId, participantId)));
+    },
+    async remove(roomId: string, planId: string, participantId: string, userId?: string) {
+      // Batch receipts keep their original IDs, so a replay returns the stored response
+      // and never re-inserts a deleted attendee.
+      return mutate(roomId, planId, participantId, userId, tx => tx.delete(participants).where(scope(roomId, planId, participantId)));
+    },
+  };
+}
+export const participantEditStore = createParticipantEditStore(db);

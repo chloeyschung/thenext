@@ -7,6 +7,7 @@ import { homewardPlan } from "../homeward";
 import { participants, rooms, type ParticipantRow, type RoomRow } from "./schema";
 import { meetingStore } from "../meetings/store";
 import { planStore } from "../plans/store";
+import { canManageParticipant } from "../participants/input";
 
 /**
  * 방 생성. slug 는 고유 제약이 걸려 있어 아주 드물게 충돌할 수 있으므로 몇 번 재시도한다.
@@ -28,14 +29,14 @@ export async function getRoomPlan(slug: string, planId: string) {
   return plan ? { ...room, ...plan, roomId: room.id, roomName: room.name } : null;
 }
 
-export async function listParticipants(roomId: string, planId = roomId): Promise<Participant[]> {
+export async function listParticipants(roomId: string, planId = roomId, viewerUserId?: string): Promise<Participant[]> {
   const rows = await db
     .select()
     .from(participants)
     .where(and(eq(participants.roomId, roomId), eq(participants.planId, planId)))
     .orderBy(asc(participants.createdAt));
 
-  return rows.map(toParticipant);
+  return rows.map(row => ({ ...toParticipant(row), canEdit: canManageParticipant(row.participantUserId, viewerUserId) }));
 }
 
 export async function addParticipant(input: {

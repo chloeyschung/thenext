@@ -4,8 +4,8 @@ export const createRoomSchema = z.object({
   name: z.string().trim().max(100).optional().nullable(),
 });
 
-export const addParticipantSchema = z.object({
-  participationSource: z.enum(["self", "manual"]).default("self"),
+// Shared travel fields. Account linkage is never part of user input.
+const travelFields = {
   name: z.string().trim().min(1, "이름을 입력해주세요.").max(50),
   addressLabel: z.string().trim().min(1, "출발지를 선택해주세요.").max(200),
   // 한반도 주변 범위. 좌표를 뒤바꿔 보내는 실수를 조기에 잡는다.
@@ -16,18 +16,32 @@ export const addParticipantSchema = z.object({
   homeLat: z.number().min(33).max(39).optional(),
   homeLng: z.number().min(124).max(132).optional(),
   returnTransportMode: z.enum(["transit", "car"]).optional(),
-}).superRefine((input, ctx) => {
+};
+type TravelShape = { addressLabel: string; lat: number; lng: number; transportMode: "transit" | "car"; homeAddressLabel?: string; homeLat?: number; homeLng?: number; returnTransportMode?: "transit" | "car" };
+function completeHome(input: TravelShape, ctx: z.RefinementCtx) {
   const fields = [input.homeAddressLabel, input.homeLat, input.homeLng];
   if (fields.some((v) => v !== undefined) && fields.some((v) => v === undefined)) {
     ctx.addIssue({ code: "custom", message: "귀가지 주소와 좌표를 모두 선택해주세요." });
   }
-}).transform((input) => ({
-  ...input,
-  homeAddressLabel: input.homeAddressLabel ?? input.addressLabel,
-  homeLat: input.homeLat ?? input.lat,
-  homeLng: input.homeLng ?? input.lng,
-  returnTransportMode: input.returnTransportMode ?? input.transportMode,
-}));
+}
+function withHome<T extends TravelShape>(input: T) {
+  return {
+    ...input,
+    homeAddressLabel: input.homeAddressLabel ?? input.addressLabel,
+    homeLat: input.homeLat ?? input.lat,
+    homeLng: input.homeLng ?? input.lng,
+    returnTransportMode: input.returnTransportMode ?? input.transportMode,
+  };
+}
+
+export const addParticipantSchema = z.object({
+  participationSource: z.enum(["self", "manual"]).default("self"),
+  ...travelFields,
+}).superRefine(completeHome).transform(withHome);
+
+/** Edits replace travel fields only; unknown keys (identity, source, membership) are rejected. */
+export const editParticipantSchema = z.strictObject(travelFields).superRefine(completeHome).transform(withHome);
 
 export type CreateRoomInput = z.infer<typeof createRoomSchema>;
 export type AddParticipantInput = z.infer<typeof addParticipantSchema>;
+export type EditParticipantInput = z.infer<typeof editParticipantSchema>;

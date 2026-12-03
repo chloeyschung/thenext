@@ -4,8 +4,9 @@ import {load,elements,text} from './helpers.mjs';
 test('manual form adds independent removable people, retains retry UUID, then starts fresh after success',async()=>{
  const states=[];let cursor=0;const requests=[];let fail=true,release;
  const react={useEffect(){},useRef(v){const i=cursor++;if(!(i in states))states[i]={current:v};return states[i]},useState(v){const i=cursor++;if(!(i in states))states[i]=typeof v==='function'?v():v;return [states[i],v=>states[i]=typeof v==='function'?v(states[i]):v]}};
+ const fieldDeps={react,'@/components/AddressSearchInput':{AddressSearchInput:'address-search'},'@/components/TransportModeToggle':{TransportModeToggle:'mode-toggle'}};
  const {ManualParticipantForm}=load('../src/components/ManualParticipantForm.tsx',{
- react,'next/link':{default:'a'},'@/components/AddressSearchInput':{AddressSearchInput:'address-search'},'@/components/TransportModeToggle':{TransportModeToggle:'mode-toggle'},'@/components/ShareLink':{ShareLink:'share-link'},'@/lib/meetings/recent':{rememberRoom:()=>true},
+ react,'@/components/ParticipantFields':load('../src/components/ParticipantFields.tsx',fieldDeps),'next/link':{default:'a'},'@/components/AddressSearchInput':{AddressSearchInput:'address-search'},'@/components/TransportModeToggle':{TransportModeToggle:'mode-toggle'},'@/components/ShareLink':{ShareLink:'share-link'},'@/lib/meetings/recent':{rememberRoom:()=>true},
  },{crypto,Error,fetch:async(url,o)=>{requests.push({url,body:JSON.parse(o.body)});await new Promise(r=>release=r);if(fail)throw Error('연결 실패');return Response.json({ids:['a','b'],count:2})}});
  const render=()=>{cursor=0;return ManualParticipantForm({slug:'roomSlug',planId:'plan-id'})};
  const buttons=t=>elements(t).filter(n=>n.type==='button');

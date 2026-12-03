@@ -104,7 +104,7 @@ test('room lists separate home and modes and results explain roundtrip minimax w
   const participant = { id: 'a', name: '검증', addressLabel: '출발', transportMode: 'car', homeAddressLabel: '귀가', returnTransportMode: 'transit' };
   const deps = { 'next/link': { default: 'a' }, 'next/navigation': { notFound: () => { throw Error('404'); } },
     '@/lib/midpoint/options': candidateOptions,
-    '@/lib/db/queries': { getRoomBySlug: async () => ({ id: 'r', name: '검증' }), listParticipants: async () => [participant, { ...participant, id: 'b' }] },
+    '@/auth': { auth: async () => null }, '@/lib/db/queries': { getRoomBySlug: async () => ({ id: 'r', name: '검증' }), listParticipants: async () => [participant, { ...participant, id: 'b' }] },
     '@/components/ShareLink': { ShareLink: 'share' }, '@/components/KakaoMap': { KakaoMap: 'map' }, '@/components/CandidateCard': { CandidateCard: 'candidate' },
     '@/lib/protections/results': { roomStoredResults: async () => ({ status: 'cached', candidates: [], options: { kind: 'restaurant' } }), storedResults: async () => ({ status: 'cached', candidates: [{ etas: [{ estimated: true, estimateReason: 'quota' }] }] }) } };
   const params = Promise.resolve({ slug: 'test' });

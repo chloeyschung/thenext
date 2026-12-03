@@ -5,9 +5,18 @@ import { ShareLink } from "@/components/ShareLink";
 import { CalculateResults } from "@/components/CalculateResults";
 import { getRoomBySlug, getRoomPlan, listParticipants } from "@/lib/db/queries";
 import { roomStoredResults } from "@/lib/protections/results";
+import type { Participant } from "@/types/domain";
 
 import { planWhen, planPath } from "@/lib/plans/input";
 import { PlanEditor } from "@/components/PlanEditor";
+import { ParticipantActions } from "@/components/ParticipantActions";
+import { auth } from "@/auth";
+
+const travelOnly = (participant: Participant): Participant => {
+  const copy = { ...participant };
+  delete copy.canEdit;
+  return copy;
+};
 
 export default async function RoomPage({
   params,
@@ -20,7 +29,9 @@ export default async function RoomPage({
   if (!room) notFound();
 
   const base = planId ? planPath(slug, planId) : `/room/${slug}`;
-  const participants = await listParticipants(room.roomId ?? room.id, room.id);
+  // Server session only: decides which rows show edit/delete controls.
+  const viewerId = planId ? (await auth())?.user?.id : undefined;
+  const participants = await listParticipants(room.roomId ?? room.id, room.id, ...(viewerId ? [viewerId] : []));
   const canSeeResults = participants.length >= 2;
   // Selection is read-only and revalidates the current participant/provider fingerprint.
   const saved = canSeeResults ? await roomStoredResults(room.id, participants) : null;
@@ -55,16 +66,16 @@ export default async function RoomPage({
           </p>
         ) : (
           <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
-            {participants.map((participant) => (
-              <li
-                key={participant.id}
-                className="space-y-1 px-4 py-3 text-sm"
-              >
+            {participants.map((participant) => {
+              const summary = <div className="min-w-0 space-y-1 py-1">
                 <div className="flex items-center gap-2"><span className="break-all font-semibold">{participant.name}</span>{participant.isMember === true && <span aria-label="로그인한 멤버" className="shrink-0 rounded-md bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700">회원</span>}</div>
                 <p className="break-words text-slate-500"><span className="mr-2 text-xs">갈 때 {participant.transportMode === "car" ? "자동차" : "대중교통"}</span>{participant.addressLabel}</p>
                 <p className="break-words text-slate-500"><span className="mr-2 text-xs">돌아올 때 {(participant.returnTransportMode ?? participant.transportMode) === "car" ? "자동차" : "대중교통"}</span>{participant.homeAddressLabel ?? participant.addressLabel}</p>
-              </li>
-            ))}
+              </div>;
+              return <li key={participant.id} className="px-4 py-2 text-sm">
+                {planId && participant.canEdit ? <ParticipantActions slug={slug} planId={planId} participant={travelOnly(participant)}>{summary}</ParticipantActions> : summary}
+              </li>;
+            })}
           </ul>
         )}
       </section>

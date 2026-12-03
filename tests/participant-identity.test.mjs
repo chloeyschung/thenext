@@ -23,7 +23,7 @@ test('persisted participant identity derives only from authenticated self intent
   }
 });
 test('public participant projection reveals only evidence-backed membership boolean, never account identifiers', () => {
-  const { toParticipant } = load('../src/lib/db/queries.ts', { './client': { db: {} }, '../meetings/store': { meetingStore: {} }, '../plans/store': { planStore: {} }, '../homeward': { homewardPlan: () => ({}) }, './schema': {} });
+  const { toParticipant } = load('../src/lib/db/queries.ts', { './client': { db: {} }, '../meetings/store': { meetingStore: {} }, '../plans/store': { planStore: {} }, '../homeward': { homewardPlan: () => ({}) }, './schema': {}, '../participants/input': { canManageParticipant: () => false } });
   for (const association of [undefined, null, 'account-private']) {
     const result = toParticipant({ ...input, id: 'p', participantUserId: association });
     assert.equal(result.isMember, Boolean(association));

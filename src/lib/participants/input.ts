@@ -21,3 +21,7 @@ export async function readParticipantBody(request: Request): Promise<unknown> {
     return JSON.parse(Buffer.concat(chunks).toString("utf8"));
   } catch { return null; }
 }
+/** Account-linked rows belong to that account; unlinked rows follow the room-link capability. */
+export function canManageParticipant(ownerUserId: string | null | undefined, viewerUserId: string | undefined) {
+  return !ownerUserId || (Boolean(viewerUserId) && ownerUserId === viewerUserId);
+}

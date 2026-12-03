@@ -15,6 +15,8 @@ export type PlaceSuggestion = LatLng & {
 
 export type Participant = {
   isMember?: boolean;
+  /** Server-derived for the current viewer; never accepted from clients. */
+  canEdit?: boolean;
   id: string;
   name: string;
   addressLabel: string;

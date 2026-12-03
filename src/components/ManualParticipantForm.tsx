@@ -2,27 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { AddressSearchInput } from "@/components/AddressSearchInput";
-import { TransportModeToggle } from "@/components/TransportModeToggle";
+import { ParticipantFields, blankTravel, travelComplete, travelPayload, type TravelDraft } from "@/components/ParticipantFields";
 import { ShareLink } from "@/components/ShareLink";
 import { Spinner } from "@/components/Spinner";
 import { rememberRoom } from "@/lib/meetings/recent";
 import { MAX_MANUAL_PARTICIPANTS } from "@/lib/participants/input";
-import type { PlaceSuggestion, TransportMode } from "@/types/domain";
 
-type Draft = { key: string; name: string; place: PlaceSuggestion | null; home: PlaceSuggestion | null; sameHome: boolean; mode: TransportMode; returnMode: TransportMode | null; collapsed: boolean };
-const blank = (): Draft => ({ key: crypto.randomUUID(), name: "", place: null, home: null, sameHome: true, mode: "transit", returnMode: null, collapsed: false });
-const complete = (p: Draft) => Boolean(p.name.trim() && p.place && (p.sameHome || p.home));
-
-function PersonFields({ person, index, update }: { person: Draft; index: number; update: (patch: Partial<Draft>) => void }) {
-  return <div className="space-y-5">
-    <label className="block space-y-2"><span className="text-sm font-medium">이름</span><input aria-label={`${index + 1}번째 참여자 이름`} maxLength={50} value={person.name} type="text" onChange={e => update({ name: e.target.value })} placeholder="예: 윤수" className="min-h-11 w-full rounded-lg border border-slate-300 px-4 py-3" /></label>
-    <div className="space-y-2"><p className="text-sm font-medium">출발지</p><AddressSearchInput label={`${index + 1}번째 참여자 출발지`} value={person.place} onChange={place => update({ place })} /></div>
-    <fieldset className="space-y-2"><legend className="text-sm font-medium">갈 때 이동수단</legend><TransportModeToggle value={person.mode} onChange={mode => update({ mode })} /></fieldset>
-    <fieldset className="space-y-2"><legend className="text-sm font-medium">귀가지</legend><label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={person.sameHome} onChange={e => update({ sameHome: e.target.checked })} />출발지와 같아요</label>{!person.sameHome && <AddressSearchInput label={`${index + 1}번째 참여자 귀가지`} value={person.home} onChange={home => update({ home })} />}</fieldset>
-    <fieldset className="space-y-2"><legend className="text-sm font-medium">돌아올 때 이동수단</legend><TransportModeToggle value={person.returnMode ?? person.mode} onChange={returnMode => update({ returnMode })} /></fieldset>
-  </div>;
-}
+type Draft = TravelDraft & { key: string; collapsed: boolean };
+const blank = (): Draft => ({ ...blankTravel(), key: crypto.randomUUID(), collapsed: false });
+const complete = travelComplete;
 
 export function ManualParticipantForm({ slug, planId }: { slug: string; planId?: string }) {
   const base = `/room/${slug}${planId ? `/plans/${planId}` : ""}`;
@@ -47,10 +35,7 @@ export function ManualParticipantForm({ slug, planId }: { slug: string; planId?:
     event.preventDefault();
     if (lock.current || (!request.current && !valid)) return;
     lock.current = true; setPending(true); setError(null);
-    if (!request.current) request.current = JSON.stringify({ requestId: crypto.randomUUID(), participants: people.map(p => {
-      const home = p.sameHome ? p.place! : p.home!;
-      return { participationSource: "manual", name: p.name.trim(), addressLabel: p.place!.label, lat: p.place!.lat, lng: p.place!.lng, transportMode: p.mode, homeAddressLabel: home.label, homeLat: home.lat, homeLng: home.lng, returnTransportMode: p.returnMode ?? p.mode };
-    }) });
+    if (!request.current) request.current = JSON.stringify({ requestId: crypto.randomUUID(), participants: people.map(p => ({ participationSource: "manual", ...travelPayload(p) })) });
     try {
       const response = await fetch(`/api/rooms/${slug}${planId ? `/plans/${planId}` : ""}/participants`, { method: "POST", headers: { "Content-Type": "application/json" }, body: request.current });
       const data = await response.json();
@@ -88,7 +73,7 @@ export function ManualParticipantForm({ slug, planId }: { slug: string; planId?:
     <fieldset disabled={pending || uncertain} className="min-w-0 space-y-4 disabled:opacity-70">
       {people.map((person, index) => <section key={person.key} data-person-index={index} className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-4">
         <div className="flex min-w-0 items-center justify-between gap-2"><button type="button" aria-expanded={!person.collapsed} className="min-h-11 min-w-0 flex-1 text-left font-semibold" onClick={() => update(person.key, { collapsed: !person.collapsed })}><span className="block truncate">{index + 1}. {person.name.trim() || "새 참여자"}</span><span className="text-xs font-normal text-slate-500">{person.collapsed ? "입력 내용 펼치기" : "입력 내용 접기"}</span></button>{people.length > 1 && <button type="button" aria-label={`${index + 1}번째 참여자 삭제`} className="min-h-11 min-w-11 px-2 text-sm text-slate-500" onClick={() => setPeople(items => items.filter(p => p.key !== person.key))}>삭제</button>}</div>
-        {person.collapsed ? <p className="break-words text-sm text-slate-600">{complete(person) ? `${person.place!.label} → ${person.sameHome ? person.place!.label : person.home!.label}` : "입력을 완료해주세요."}</p> : <PersonFields person={person} index={index} update={patch => update(person.key, patch)} />}
+        {person.collapsed ? <p className="break-words text-sm text-slate-600">{complete(person) ? `${person.place!.label} → ${person.sameHome ? person.place!.label : person.home!.label}` : "입력을 완료해주세요."}</p> : <ParticipantFields person={person} label={`${index + 1}번째 참여자`} update={patch => update(person.key, patch)} />}
       </section>)}
       <button type="button" disabled={people.length >= MAX_MANUAL_PARTICIPANTS} className="min-h-11 w-full rounded-xl border border-blue-200 px-4 py-3 font-medium text-blue-700 disabled:opacity-40" onClick={() => setPeople(items => items.length >= MAX_MANUAL_PARTICIPANTS ? items : [...items.map(p => ({ ...p, collapsed: complete(p) })), blank()])}>+ 참여자 추가</button>
       <p className="text-xs text-slate-500" role="status">한 번에 최대 {MAX_MANUAL_PARTICIPANTS}명까지 추가할 수 있어요. ({people.length}/{MAX_MANUAL_PARTICIPANTS})</p>
