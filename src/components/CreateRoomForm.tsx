@@ -47,7 +47,7 @@ export function CreateRoomForm() {
       </div>
 
       <div className="create-card">
-        <div className="space-y-1"><h2 className="text-lg font-bold">새로운 모임</h2><p className="text-sm text-slate-500">모임을 만들고 친구에게 링크를 보내세요.</p></div>
+        <div className="space-y-1"><h2 className="text-lg font-bold">새로운 모임</h2><p className="text-sm text-slate-500">모임과 첫 약속을 함께 만들어요. 날짜는 나중에 정해도 돼요.</p></div>
         <label className="block space-y-2">
           <span className="text-sm font-medium">모임 이름 (선택)</span>
           <input

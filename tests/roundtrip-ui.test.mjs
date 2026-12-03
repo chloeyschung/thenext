@@ -108,7 +108,7 @@ test('room lists separate home and modes and results explain roundtrip minimax w
     '@/components/ShareLink': { ShareLink: 'share' }, '@/components/KakaoMap': { KakaoMap: 'map' }, '@/components/CandidateCard': { CandidateCard: 'candidate' },
     '@/lib/protections/results': { roomStoredResults: async () => ({ status: 'cached', candidates: [], options: { kind: 'restaurant' } }), storedResults: async () => ({ status: 'cached', candidates: [{ etas: [{ estimated: true, estimateReason: 'quota' }] }] }) } };
   const params = Promise.resolve({ slug: 'test' });
-  const room = text(await load('../src/app/room/[slug]/page.tsx', deps).default({ params }));
+  const room = text(await load('../src/components/PlanDetail.tsx', deps).default({ params }));
   assert.match(room, /갈 때.*출발/); assert.match(room, /돌아올 때.*귀가/);
   const results = text(await load('../src/app/room/[slug]/results/page.tsx', deps).default({ params }));
   assert.match(results, /왕복/); assert.match(results, /동점.*합/); assert.match(results, /실제 출발시각.*예측하지/);

@@ -3,10 +3,10 @@
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 
-type Props = { slug: string; refreshStatus?: boolean };
+type Props = { slug: string; refreshStatus?: boolean; invitePath?: string };
 const subscribeToNothing = () => () => {};
 
-export function ShareLink({ slug, refreshStatus = false }: Props) {
+export function ShareLink({ slug, refreshStatus = false, invitePath }: Props) {
   const router = useRouter();
   const lock = useRef(false);
   const [pending, setPending] = useState(false);
@@ -14,7 +14,7 @@ export function ShareLink({ slug, refreshStatus = false }: Props) {
   const [manualCopy, setManualCopy] = useState(false);
   const url = useSyncExternalStore(
     subscribeToNothing,
-    useCallback(() => `${window.location.origin}/room/${slug}/join`, [slug]),
+    useCallback(() => `${window.location.origin}${invitePath ?? `/room/${slug}/join`}`, [slug, invitePath]),
     () => "",
   );
 

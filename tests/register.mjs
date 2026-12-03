@@ -3,6 +3,7 @@ import { registerHooks } from "node:module";
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
+    if (specifier === "@electric-sql/pglite" && process.env.PGLITE_MODULE) return nextResolve(process.env.PGLITE_MODULE, context);
     if (specifier === "next/navigation") return nextResolve("next/dist/client/components/navigation.react-server.js", context);
     try {
       return nextResolve(specifier, context);

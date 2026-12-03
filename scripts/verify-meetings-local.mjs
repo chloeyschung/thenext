@@ -21,10 +21,12 @@ try{
  const originals=(await pg.query('SELECT * FROM participants')).rows;
  await pg.exec(readFileSync(new URL('./participant-identity.sql',import.meta.url),'utf8'));
  await pg.exec(readFileSync(new URL('./participant-identity.sql',import.meta.url),'utf8'));
+ await pg.exec(readFileSync(new URL('./plans.sql',import.meta.url),'utf8'));
  check((await pg.query('SELECT * FROM participants')).rows.length===originals.length,'additive identity migration is idempotent');
  const room=await meetings.create('대학원 스터디','owner');
  let list=await meetings.list('owner');check(list.length===1,'create history');check(list[0].updatedAt.toISOString()===room.createdAt.toISOString(),'creation date is real');
  await pg.query("UPDATE rooms SET created_at='2020-01-01' WHERE id=$1",[room.id]);
+ await pg.query("UPDATE plans SET created_at='2020-01-01',updated_at='2020-01-01' WHERE id=$1",[room.id]);
  list=await meetings.list('owner');check(list[0].updatedAt.toISOString()==='2020-01-01T00:00:00.000Z','legacy creation time fallback, no render time');
  const participant=await meetings.join({roomId:room.id,name:'검증',addressLabel:'오프라인',lat:37,lng:127,transportMode:'car'},'owner');
  list=await meetings.list('owner');check(list[0].updatedAt.toISOString()===participant.createdAt.toISOString(),'join bumps using persisted timestamp in same transaction');check(list[0].participantCount===1,'participant count');

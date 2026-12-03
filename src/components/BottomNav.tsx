@@ -10,7 +10,7 @@ const tabs = [
 
 export function BottomNav() {
   const pathname = usePathname();
-  if (/^\/room\/[^/]+\/(join|add)\/?$/.test(pathname)) return null;
+  if (/^\/room\/[^/]+\/(?:plans\/[^/]+\/)?(join|add|invite)\/?$/.test(pathname)) return null;
   return <nav aria-label="하단 메뉴" className="bottom-nav">
     <div className="bottom-nav-inner">
       {tabs.map(tab => {

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useId, useState } from "react";
 
-type Meeting = { slug: string; name: string | null; participantCount: number; updatedAt: string };
+type Meeting = { slug: string; name: string | null; planCount: number; memberCount: number; updatedAt: string };
 const searchable = (value: string) => value.normalize("NFC").toLocaleLowerCase("ko-KR").replace(/\s/gu, "");
 
 /** Receives the complete account-scoped list in persisted-update order, never a truncated page. */
@@ -24,10 +24,10 @@ export function MeetingList({ meetings }: { meetings: Meeting[] }) {
       <Link href={`/room/${room.slug}`} prefetch={false} className="meeting-row">
         <span className="meeting-row-content">
           <span className="meeting-name">{room.name || "이름 없는 모임"}</span>
-          <span className="meeting-participants">{room.participantCount}명 입력</span>
+          <span className="meeting-participants">{room.planCount}개 약속 <span className="ml-2">멤버 {room.memberCount}명</span></span>
           <span className="meeting-updated">업데이트 <time dateTime={room.updatedAt} title="한국시간">{new Date(room.updatedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })}</time></span>
         </span>
-        <span className={`meeting-status ${room.participantCount >= 2 ? "is-ready" : ""}`}>{room.participantCount < 2 ? "참여자 기다리는 중" : "결과 확인 가능"}</span>
+        <span className="meeting-status">약속 보기</span>
         <span aria-hidden="true" className="meeting-chevron">›</span>
       </Link>
     </li>)}</ul> : <div className="meeting-list-empty">

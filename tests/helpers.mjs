@@ -17,6 +17,8 @@ let uiDeps;
 export function sharedUiDeps() {
   if (uiDeps) return uiDeps;
   uiDeps = { 'next/form': { default: 'form' }, '@/components/CalculateResults': { CalculateResults: 'calculate-results' } };
+  uiDeps['@/components/PlanEditor'] = { PlanEditor: 'plan-editor' };
+  uiDeps['@/lib/plans/input'] = load('../src/lib/plans/input.ts');
   uiDeps['@/components/Spinner'] = load('../src/components/Spinner.tsx');
   uiDeps['@/components/MeetingList'] = load('../src/components/MeetingList.tsx', {
     react: { useState: initial => [initial, () => {}], useId: () => 'meeting-search' },

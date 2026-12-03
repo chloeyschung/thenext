@@ -29,7 +29,7 @@ test('limited region coverage remains visible instead of disappearing inside tec
 
 test('room selection lookup runs once and unavailable storage never offers a calculation',async()=>{
  let calls=0; const d=deps(); d['@/lib/protections/results'].roomStoredResults=async(_r,p)=>{calls++;assert.equal(p.length,2);return {status:'unavailable',candidates:[]}};
- const tree=await load('../src/app/room/[slug]/page.tsx',d).default({params});
+ const tree=await load('../src/components/PlanDetail.tsx',d).default({params});
  assert.match(text(tree),/저장된 추천을 확인하지 못했어요/);
  assert.equal(elements(tree).filter(n=>n.type==='calculate').length,0);assert.equal(calls,1);
 });

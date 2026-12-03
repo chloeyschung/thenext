@@ -10,7 +10,7 @@ function room(saved) {
     '@/lib/db/queries': { getRoomBySlug: async () => ({ id: 'r' }), listParticipants: async () => [{ id: 'a' }, { id: 'b' }] },
     '@/lib/protections/results': { roomStoredResults: async () => { lookups++; return saved; } },
   };
-  return { page: load('../src/app/room/[slug]/page.tsx', deps).default, lookups: () => lookups };
+  return { page: load('../src/components/PlanDetail.tsx', deps).default, lookups: () => lookups };
 }
 test('room opens the exact saved station/food selection as a read-only non-prefetched link, even when empty', async () => {
   for (const [options, query] of [[{ kind: 'station' }, 'kind=station'], [{ kind: 'restaurant', food: '한식 & 국수' }, 'kind=restaurant&food=%ED%95%9C%EC%8B%9D+%26+%EA%B5%AD%EC%88%98']]) {

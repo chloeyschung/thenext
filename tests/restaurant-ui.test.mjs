@@ -66,7 +66,7 @@ test('restaurant cards show only real metadata and revalidate Kakao detail URLs 
 });
 
 test('room result navigation never prefetches calculations', async () => {
-  const { default: RoomPage } = load('../src/app/room/[slug]/page.tsx', {
+  const { default: RoomPage } = load('../src/components/PlanDetail.tsx', {
     '@/lib/protections/results': { roomStoredResults: async () => ({status: 'cached', candidates: [], options: { kind: 'restaurant' }}) },
     '@/lib/db/queries': { getRoomBySlug: async () => ({ id: 'r' }), listParticipants: async () => [{ id: 'a' }, { id: 'b' }] },
     '@/components/ShareLink': { ShareLink: 'share' },

@@ -1,89 +1,33 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-
+import { getRoomBySlug } from "@/lib/db/queries";
+import { planStore } from "@/lib/plans/store";
+import { partitionPlans, planPath, planWhen } from "@/lib/plans/input";
 import { ShareLink } from "@/components/ShareLink";
-import { CalculateResults } from "@/components/CalculateResults";
-import { getRoomBySlug, listParticipants } from "@/lib/db/queries";
-import { roomStoredResults } from "@/lib/protections/results";
-
 export const dynamic = "force-dynamic";
 
-export default async function RoomPage({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
+export default async function RoomPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const room = await getRoomBySlug(slug);
   if (!room) notFound();
-
-  const participants = await listParticipants(room.id);
-  const canSeeResults = participants.length >= 2;
-  // Selection is read-only and revalidates the current participant/provider fingerprint.
-  const saved = canSeeResults ? await roomStoredResults(room.id, participants) : null;
-  const options = saved?.options ?? { kind: "restaurant" as const };
-  const query = new URLSearchParams({ kind: options.kind ?? "restaurant", ...(options.food ? { food: options.food } : {}) });
-  const resultsHref = `/room/${slug}/results?${query}`;
-
-  return (
-    <main className="app-page room-page">
-      <header className="space-y-2">
-        <h1 className="text-2xl font-bold tracking-tight">
-          {room.name ?? "모임 중간지점 찾기"}
-        </h1>
-        <p className="text-sm text-neutral-600 dark:text-neutral-400">
-          참여 링크를 보내 각자 오가는 장소를 입력해보세요.
-        </p>
-      </header>
-
-      <p role="status" className="rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-800">{canSeeResults ? saved?.status === "cached" ? "함께 갈 장소 추천이 준비됐어요." : "이제 함께 갈 장소를 찾아볼 수 있어요." : "참여자를 기다리고 있어요. 2명 이상 입력하면 만날 곳을 찾을 수 있어요."}</p>
-      <ShareLink slug={slug} refreshStatus />
-
-      <section className="space-y-3">
-        <div className="flex items-center gap-2"><h2 className="font-semibold">
-          참여자 <span className="text-neutral-500">{participants.length}명</span>
-        </h2><Link href={`/room/${slug}/add`} prefetch={false} aria-label="참여자 추가" title="참여자 추가" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl text-blue-600 hover:bg-blue-50"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14M5 12h14" strokeLinecap="round" /></svg></Link></div>
-
-        {participants.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-neutral-300 px-4 py-6 text-center text-sm text-neutral-500 dark:border-neutral-700">
-            아직 아무도 입력하지 않았어요.
-          </p>
-        ) : (
-          <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
-            {participants.map((participant) => (
-              <li
-                key={participant.id}
-                className="space-y-1 px-4 py-3 text-sm"
-              >
-                <div className="flex items-center gap-2"><span className="break-all font-semibold">{participant.name}</span>{participant.isMember === true && <span aria-label="로그인한 멤버" className="shrink-0 rounded-md bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700">회원</span>}</div>
-                <p className="break-words text-slate-500"><span className="mr-2 text-xs">갈 때 {participant.transportMode === "car" ? "자동차" : "대중교통"}</span>{participant.addressLabel}</p>
-                <p className="break-words text-slate-500"><span className="mr-2 text-xs">돌아올 때 {(participant.returnTransportMode ?? participant.transportMode) === "car" ? "자동차" : "대중교통"}</span>{participant.homeAddressLabel ?? participant.addressLabel}</p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <div className="space-y-3">
-
-        {canSeeResults ? saved?.status === "missing" ? (
-          <CalculateResults slug={slug} options={options} hasSavedResult={false} resultsHref={resultsHref} />
-        ) : saved?.status === "cached" ? (
-          <Link
-            href={resultsHref}
-            prefetch={false}
-            className="primary-button w-full"
-          >
-            추천 결과 보기
-          </Link>
-        ) : (
-          <div className="space-y-3"><p role="status" className="text-sm text-slate-600">저장된 추천을 확인하지 못했어요. 새 추천은 실행하지 않았어요.</p><a href={`/room/${slug}`} className="secondary-button w-full">다시 확인하기</a></div>
-        ) : (
-          <p className="text-center text-sm text-neutral-500">
-            2명 이상 입력하면 결과를 볼 수 있어요.
-          </p>
-        )}
-      </div>
-    </main>
-  );
+  const [plans, members] = await Promise.all([planStore.list(room.id), planStore.members(room.id)]);
+  const groups = partitionPlans(plans);
+  return <main className="app-page space-y-7">
+    <Link href="/meetings" prefetch={false} className="back-link">← 내 모임</Link>
+    <header className="page-heading"><p className="eyebrow">함께하는 모임</p><h1>{room.name ?? "우리 모임"}</h1><p>같은 사람들과, 매번 새로운 약속을 잡아요.</p></header>
+    <Link href={`/room/${slug}/plans/new`} prefetch={false} className="primary-button w-full">새 약속 만들기</Link>
+    {([ ["예정된 약속", groups.upcoming], ["일시 미정", groups.undated], ["지난 약속", groups.past] ] as const).map(([label, entries]) => <section key={label} className="space-y-3" aria-label={label}>
+      <h2 className="text-base font-bold">{label} <span className="ml-1 font-normal text-slate-400">{entries.length}</span></h2>
+      {entries.length ? <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">{entries.map(plan => <li key={plan.id}>
+        <Link href={planPath(slug,plan.id)} prefetch={false} className="flex min-h-20 items-center justify-between gap-4 p-4 hover:bg-slate-50">
+          <div className="min-w-0 space-y-1"><h3 className="break-words font-semibold text-slate-900">{plan.name ?? "이름 없는 약속"}</h3><p className="text-sm text-slate-600">{planWhen(plan)}</p><p className="text-xs text-slate-400">참여 {plan.participantCount}명 <span className="ml-2">업데이트 <time dateTime={plan.updatedAt.toISOString()}>{plan.updatedAt.toLocaleString("ko-KR",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"})}</time></span></p></div>
+          <span aria-hidden="true" className="text-slate-400">›</span>
+        </Link>
+      </li>)}</ul> : <p className="py-2 text-sm text-slate-400">{label === "예정된 약속" ? "예정된 약속이 없어요." : label === "지난 약속" ? "지난 약속이 없어요." : "날짜를 정하지 않은 약속이 없어요."}</p>}
+    </section>)}
+    <section className="space-y-3 border-t border-slate-100 pt-6"><h2 className="font-bold">모임 멤버 <span className="ml-1 font-normal text-slate-400">{members.length}명</span></h2>
+      {members.length ? <ul className="flex flex-wrap gap-2">{members.map((member,index)=><li key={index} className="rounded-full bg-slate-100 px-3 py-2 text-sm">{member.name ?? "멤버"}</li>)}</ul> : <p className="text-sm text-slate-500">아직 가입한 멤버가 없어요.</p>}
+      <ShareLink slug={slug} invitePath={`/room/${slug}/invite`} />
+    </section>
+  </main>;
 }

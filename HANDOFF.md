@@ -1,5 +1,14 @@
 # 인수인계 문서 (Handoff)
 
+## 최신 로컬 구현: 지속형 모임과 개별 약속 (2026-12-03)
+
+- `rooms`는 지속형 그룹, `plans`는 별도 이름/실제 수정시각/선택 날짜·한국시간을 가진 약속이다. `room_memberships`는 계정 멤버, `participants.plan_id`는 매 약속에 직접 제출한 참석/출발·귀가·방향별 수단이다. 새 약속에 참석·좌표를 자동 복사하지 않는다. 채팅은 없다.
+- 기존 방마다 최초 약속 하나를 추가하고 기존 UUID를 그대로 사용한다. `legacy_room_plans`가 결과 키를 명시적으로 매핑하며 기존 참여자 ID/계정 증거/시간/후보/계산시각/lease/quota 원본은 보존한다. 복합 FK로 다른 방의 약속을 배정할 수 없다.
+- 방 개요는 멤버·모임 초대·예정/미정/지난 약속 목록이다. `/room/:slug/plans/:planId`에서 개별 참석·공유·수동 `+`·결과를 다룬다. 모임 초대는 약속 선택 화면이고 가입만으로 참석하거나 새 약속을 만들지 않는다. 기존 join/add/results URL/API는 최초 약속을 유지한다.
+- 개별 약속별 영구 조건 결과/lease, 기존 제공자 공통 rolling quota 유지. 결과-routing 수정 `a1acce`를 함께 통합했으며 저장 결과/조건 조회 GET은 계산하지 않는다. 첫 찾기 한 번의 POST 후 해당 약속 결과로 이동한다.
+- 검증: 163개 단위/통합 테스트, 타입/lint/build, PGlite 실제 이관·백업·ROLLBACK·반복적용·ORM·SQL 격리/쿼터, 기존 결과 SQL 29 assertions와 내 모임 SQL 21 assertions(61개 방), 390px/1280px 명시적 오프라인 실제 컴포넌트/핸들러/DB fixture. 상세/안전 적용 명령/운영 롤백 제한: `docs/persistent-plans-integration.md`.
+- **이 절은 로컬 worktree 구현 기록이며 운영 적용 완료가 아니다.** 자식 작업자는 production DDL/환경 동기화/원격 push/배포를 하지 않았다. 부모 통합 리뷰 후 `install-plans.mjs`로 options+plans 이관을 함께 검증/적용하고 최종 QA/배포/공개 read-back한다. 알려진 잘못된 로컬 Kakao OAuth secret을 운영에 동기화하지 않는다.
+
 > 이 프로젝트를 넘겨받는 **AI 에이전트**를 위한 문서. 작성 시점: 2026-10-26
 
 ## 최신 변경: 내 모임 검색·업데이트 정렬 (2026-11-30)

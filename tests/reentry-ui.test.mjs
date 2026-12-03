@@ -19,7 +19,7 @@ test('browser recent history renders untrusted names as text, safe relative link
 
 test('room reentry shows pending then result availability without computing or prefetching results', async () => {
   for (const count of [1, 2]) {
-    const { default: RoomPage } = load('../src/app/room/[slug]/page.tsx', {
+    const { default: RoomPage } = load('../src/components/PlanDetail.tsx', {
       '@/lib/protections/results': { roomStoredResults: async () => ({status: 'cached', candidates: [], options: { kind: 'station' }}) },
       'next/link': { default: 'a' }, 'next/navigation': { notFound() { throw Error('404'); } },
       '@/components/ShareLink': { ShareLink: 'share-link' },
@@ -47,7 +47,7 @@ test('home meeting history is visible, scopes server reads to current account an
     else { assert.ok(recent); assert.equal(recent.props.signedIn, false); }
     if (user) {
       const link = elements(tree).find(n => n.props.href === '/room/aB234xyz');
-      assert.ok(link); assert.equal(link.props.prefetch, false); assert.match(text(tree), /참여자 기다리는 중/);
+      assert.ok(link); assert.equal(link.props.prefetch, false); assert.match(text(tree), /약속 보기/);
       assert.ok(!elements(tree).some(n => n.props.dangerouslySetInnerHTML));
     }
   }

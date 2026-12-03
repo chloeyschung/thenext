@@ -21,7 +21,7 @@ export function RecentRooms({ signedIn = false }: { signedIn?: boolean }) {
       {rooms.length > 0 && <button type="button" onClick={clear} className="min-h-11 shrink-0 text-xs text-slate-500 underline">기록 지우기</button>}
     </div>
     {rooms.length > 0 ? <ul className="space-y-2">{rooms.map(room => <li key={room.slug}>
-      <Link href={`/room/${room.slug}`} prefetch={false} className="meeting-row font-semibold"><span className="min-w-0 flex-1 break-words">{room.name || "이름 없는 모임"}</span><span aria-hidden="true" className="text-slate-400">›</span></Link>
+      <Link href={`/room/${room.slug}${room.planId ? `/plans/${room.planId}` : ""}`} prefetch={false} className="meeting-row font-semibold"><span className="min-w-0 flex-1 break-words">{room.name || "이름 없는 모임"}</span><span aria-hidden="true" className="text-slate-400">›</span></Link>
     </li>)}</ul> : <div className="empty-state"><p className="font-semibold text-slate-700">아직 최근 모임이 없어요</p><p className="mt-2 text-sm text-slate-500">새 모임을 만들거나 초대 링크로 참여해보세요.</p></div>}
     <p className="text-xs leading-5 text-slate-400">로그인 없이 만들거나 참여한 모임은 이 브라우저에만 최대 20개, 30일 동안 남아요. 브라우저 기록을 지우면 사라져요.{signedIn && " 계정의 내 모임에는 옮겨지지 않아요."}</p>
   </div>;

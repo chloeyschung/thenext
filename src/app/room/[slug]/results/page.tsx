@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { CandidateCard } from "@/components/CandidateCard";
 import { CalculateResults } from "@/components/CalculateResults";
 import { KakaoMap } from "@/components/KakaoMap";
-import { getRoomBySlug, listParticipants } from "@/lib/db/queries";
+import { getRoomBySlug, getRoomPlan, listParticipants } from "@/lib/db/queries";
 import { storedResults } from "@/lib/protections/results";
 import { parseCandidateQuery } from "@/lib/midpoint/options";
 
@@ -13,19 +13,20 @@ import { parseCandidateQuery } from "@/lib/midpoint/options";
 export const dynamic = "force-dynamic";
 
 export default async function ResultsPage({ params, searchParams }: {
-  params: Promise<{ slug: string }>;
+  params: Promise<{ slug: string; planId?: string }>;
   searchParams?: Promise<{ kind?: string | string[]; food?: string | string[] }>;
 }) {
   const options = parseCandidateQuery((await searchParams) ?? {});
   if (!options) return <main className="app-page"><h1>추천 종류 또는 음식종류를 확인해 주세요</h1><p>음식종류는 식당 추천에서 40자 이내로 입력해 주세요.</p><Link prefetch={false} href="?kind=restaurant">식당 추천으로 돌아가기</Link></main>;
   const { kind, food } = options;
-  const { slug } = await params;
-  const room = await getRoomBySlug(slug);
+  const { slug, planId } = await params;
+  const room = planId ? await getRoomPlan(slug, planId) : await getRoomBySlug(slug);
   if (!room) notFound();
-  const participants = await listParticipants(room.id);
+  const base = `/room/${slug}${planId ? `/plans/${planId}` : ""}`;
+  const participants = await listParticipants(room.roomId ?? room.id, room.id);
   if (participants.length < 2) return <main className="app-page space-y-6">
     <h1 className="text-xl font-semibold">아직 결과를 볼 수 없어요</h1><p>최소 2명이 출발지를 입력해야 만날 곳을 찾을 수 있어요.</p>
-    <Link href={`/room/${slug}`} prefetch={false} className="secondary-button">참여 링크 공유하러 가기</Link>
+    <Link href={base} prefetch={false} className="secondary-button">참여 링크 공유하러 가기</Link>
   </main>;
 
   const result = await storedResults(room.id, participants, options);
@@ -35,10 +36,10 @@ export default async function ResultsPage({ params, searchParams }: {
   const hasEstimates = candidates.some(candidate => candidate.etas.some(eta => eta.estimated));
   const quotaLimited = candidates.some(candidate => candidate.etas.some(eta => eta.estimateReason === "quota"));
   const protectionUnavailable = candidates.some(candidate => candidate.etas.some(eta => eta.estimateReason === "protection-unavailable"));
-  const calculator = <CalculateResults key={`${kind}:${food ?? ""}:${result.computedAt ?? "missing"}`} slug={slug} options={options} hasSavedResult={saved} />;
+  const calculator = <CalculateResults key={`${kind}:${food ?? ""}:${result.computedAt ?? "missing"}`} slug={slug} planId={planId} options={options} hasSavedResult={saved} />;
 
   return <main className="app-page space-y-6">
-    <Link href={`/room/${slug}`} prefetch={false} className="back-link">← 모임으로 돌아가기</Link>
+    <Link href={base} prefetch={false} className="back-link">← {planId ? "약속으로 돌아가기" : "모임으로 돌아가기"}</Link>
     <header className="space-y-2">
       <p className="text-sm text-slate-500">{room.name ?? "우리 모임"} / {participants.length}명</p>
       <h1 className="text-2xl font-bold tracking-tight">{result.status === "missing" ? "아직 추천 장소를 찾지 않았어요" : saved ? "추천 장소" : "추천을 불러오지 못했어요"}</h1>
@@ -51,7 +52,7 @@ export default async function ResultsPage({ params, searchParams }: {
     </section>}
     {(result.status === "unavailable" || result.status === "busy") && <section className="space-y-3">
       <p role="status">잠시 후 다시 확인해주세요. 새 추천은 실행하지 않았어요.</p>
-      <a href={`/room/${slug}/results?kind=${kind}${food ? `&food=${encodeURIComponent(food)}` : ""}`} className="secondary-button">다시 확인하기</a>
+      <a href={`${base}/results?kind=${kind}${food ? `&food=${encodeURIComponent(food)}` : ""}`} className="secondary-button">다시 확인하기</a>
     </section>}
     {hasEstimates && <p role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">일부 이동시간은 추정치예요. 실제 소요시간과 다를 수 있으니 출발 전 경로를 확인해주세요.</p>}
     {(regionSelection?.partial || regionSelection?.fallback) && <p role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">여러 지역을 충분히 비교하지 못해 추천 범위가 제한됐어요.</p>}
@@ -69,10 +70,10 @@ export default async function ResultsPage({ params, searchParams }: {
       <summary className="min-h-11 cursor-pointer font-medium">조건 바꾸기 <span className="ml-2 text-sm font-normal text-slate-500">{kind === "restaurant" ? food ?? "식당 전체" : "역 주변"}</span></summary>
       <div className="mt-4 space-y-4">
         <nav aria-label="추천 종류" className="flex gap-2 text-sm">
-          <Link prefetch={false} aria-current={kind === "restaurant" ? "page" : undefined} href={`/room/${slug}/results?kind=restaurant`} className="min-h-11 inline-flex items-center rounded-lg border px-3 py-2 aria-[current=page]:border-blue-600 aria-[current=page]:text-blue-600">식당 추천</Link>
-          <Link prefetch={false} aria-current={kind === "station" ? "page" : undefined} href={`/room/${slug}/results?kind=station`} className="min-h-11 inline-flex items-center rounded-lg border px-3 py-2 aria-[current=page]:border-blue-600 aria-[current=page]:text-blue-600">역 주변</Link>
+          <Link prefetch={false} aria-current={kind === "restaurant" ? "page" : undefined} href={`${base}/results?kind=restaurant`} className="min-h-11 inline-flex items-center rounded-lg border px-3 py-2 aria-[current=page]:border-blue-600 aria-[current=page]:text-blue-600">식당 추천</Link>
+          <Link prefetch={false} aria-current={kind === "station" ? "page" : undefined} href={`${base}/results?kind=station`} className="min-h-11 inline-flex items-center rounded-lg border px-3 py-2 aria-[current=page]:border-blue-600 aria-[current=page]:text-blue-600">역 주변</Link>
         </nav>
-        {kind === "restaurant" && <Form action={`/room/${slug}/results`} prefetch={false} className="space-y-3">
+        {kind === "restaurant" && <Form action={`${base}/results`} prefetch={false} className="space-y-3">
           <input type="hidden" name="kind" value="restaurant" />
           <label htmlFor="food" className="block text-sm font-medium">음식종류 (선택)</label>
           <input key={food ?? ""} id="food" name="food" maxLength={40} defaultValue={food ?? ""} placeholder="예: 한식, 국수, 채식" className="app-input w-full" aria-describedby="food-help" />

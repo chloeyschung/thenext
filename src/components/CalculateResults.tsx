@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import type { CandidateOptions } from "@/types/domain";
 import { Spinner } from "@/components/Spinner";
 
-export function CalculateResults({ slug, options, hasSavedResult, resultsHref }: {
-  slug: string; options: CandidateOptions; hasSavedResult: boolean; resultsHref?: string;
+export function CalculateResults({ slug, planId, options, hasSavedResult, resultsHref }: {
+  slug: string; planId?: string; options: CandidateOptions; hasSavedResult: boolean; resultsHref?: string;
 }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -19,7 +19,7 @@ export function CalculateResults({ slug, options, hasSavedResult, resultsHref }:
     inFlight.current = true;
     setPending(true); setMessage("");
     try {
-      const response = await fetch(`/api/rooms/${encodeURIComponent(slug)}/results`, {
+      const response = await fetch(`/api/rooms/${encodeURIComponent(slug)}${planId ? `/plans/${encodeURIComponent(planId)}` : ""}/results`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: hasSavedResult ? "recalculate" : "calculate", ...options }),
       });

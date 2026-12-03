@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { getRoomBySlug, listParticipants } from "@/lib/db/queries";
+import { getRoomBySlug, getRoomPlan, listParticipants } from "@/lib/db/queries";
 import { protectedResults, storedResults } from "@/lib/protections/results";
 import { parseCandidateQuery } from "@/lib/midpoint/options";
 import { privateJson, writeGuard } from "@/lib/saved-places/http";
 
 export const dynamic = "force-dynamic";
-type Context = { params: Promise<{ slug: string }> };
+type Context = { params: Promise<{ slug: string; planId?: string }> };
 
 /** Every GET, including refresh flags/prefetches, is a read-only lookup. */
 export async function GET(request: Request, { params }: Context) {
@@ -13,10 +13,10 @@ export async function GET(request: Request, { params }: Context) {
   const value = (name: string) => { const all = query.getAll(name); return all.length > 1 ? all : all[0]; };
   const options = parseCandidateQuery({ kind: value("kind"), food: value("food") });
   if (!options) return privateJson({ message: "추천 종류 또는 음식종류를 확인해 주세요. 음식종류는 식당 모드에서 40자 이내로 입력해 주세요." }, 400);
-  const { slug } = await params;
-  const room = await getRoomBySlug(slug);
+  const { slug, planId } = await params;
+  const room = planId ? await getRoomPlan(slug, planId) : await getRoomBySlug(slug);
   if (!room) return privateJson({ message: "존재하지 않는 모임입니다." }, 404);
-  const participants = await listParticipants(room.id);
+  const participants = await listParticipants(room.roomId ?? room.id, room.id);
   if (participants.length < 2) return privateJson({ message: "최소 2명이 출발지를 입력해야 중간지점을 찾을 수 있어요." }, 409);
   const result = await storedResults(room.id, participants, options);
   return privateJson({ ...result, ...options, participants }, result.status === "unavailable" ? 503 : 200);
@@ -30,10 +30,10 @@ export async function POST(request: Request, { params }: Context) {
   if (!body) return privateJson({ message: "계산 동작과 추천 조건을 확인해 주세요." }, 400);
   const options = parseCandidateQuery(body);
   if (!options) return privateJson({ message: "추천 종류 또는 음식종류를 확인해 주세요." }, 400);
-  const { slug } = await params;
-  const room = await getRoomBySlug(slug);
+  const { slug, planId } = await params;
+  const room = planId ? await getRoomPlan(slug, planId) : await getRoomBySlug(slug);
   if (!room) return privateJson({ message: "존재하지 않는 모임입니다." }, 404);
-  const participants = await listParticipants(room.id);
+  const participants = await listParticipants(room.roomId ?? room.id, room.id);
   if (participants.length < 2) return privateJson({ message: "최소 2명이 출발지를 입력해야 중간지점을 찾을 수 있어요." }, 409);
   const result = await protectedResults(room.id, participants, { ...options, recalculate: body.action === "recalculate" });
   return NextResponse.json({ ...result, ...options, participants }, {

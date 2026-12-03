@@ -31,7 +31,7 @@ test('share cancellation stays quiet and clipboard denial exposes selectable URL
   assert.match(text(denied()),/직접 복사/);
 });
 test('room has inline accessible participant add link and only true association receives member badge', async ()=>{
-  const {default: Room}=load('../src/app/room/[slug]/page.tsx', {
+  const {default: Room}=load('../src/components/PlanDetail.tsx', {
     '@/lib/protections/results': { roomStoredResults: async () => ({status: 'missing', candidates: []}) },
     'next/link':{default:'a'},'next/navigation':{notFound(){throw Error('404')}},'@/components/ShareLink':{ShareLink:'share-link'},
     '@/lib/db/queries':{getRoomBySlug:async()=>({id:'room',name:'금요일'}),listParticipants:async()=>[
