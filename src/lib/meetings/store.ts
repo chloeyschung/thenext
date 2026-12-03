@@ -14,8 +14,9 @@ export function createMeetingStore(database: typeof db) {
             const [room] = await tx.insert(rooms).values({ slug: generateSlug(), name }).returning();
             // One transaction: the quick-start intent gets a real, undated first
             // plan; a failed plan insert cannot leave an orphan room.
-            await tx.insert(plans).values({ id: room.id, roomId: room.id, name, creatorUserId: userId ?? null, createdAt: room.createdAt, updatedAt: room.createdAt });
-            await tx.insert(legacyRoomPlans).values({ roomId: room.id, planId: room.id, legacyResultKey: room.id });
+            await tx.insert(plans).values({ id: room.id, roomId: room.id, name, creatorUserId: userId ?? null, createdAt: room.createdAt, updatedAt: room.createdAt })
+              .onConflictDoUpdate({ target: plans.id, set: { creatorUserId: userId ?? null } });
+            await tx.insert(legacyRoomPlans).values({ roomId: room.id, planId: room.id, legacyResultKey: room.id }).onConflictDoNothing();
             if (userId) await tx.insert(roomMemberships).values({ userId, roomId: room.id }).onConflictDoNothing();
             return room;
           });

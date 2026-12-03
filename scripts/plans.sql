@@ -40,4 +40,31 @@ DO $$ BEGIN
   END IF;
 END $$;
 CREATE INDEX IF NOT EXISTS participants_plan_idx ON participants(plan_id,created_at);
+-- Compatibility across the migration/deployment window: the previous release
+-- still inserts bare rooms/participants. Fill only their missing initial scope;
+-- explicit non-initial attendance never changes or inherits anything.
+CREATE OR REPLACE FUNCTION thenext_initial_plan_on_room_insert() RETURNS trigger
+LANGUAGE plpgsql AS $$ BEGIN
+  INSERT INTO plans(id,room_id,name,created_at,updated_at)
+    VALUES(NEW.id,NEW.id,NEW.name,NEW.created_at,NEW.created_at) ON CONFLICT DO NOTHING;
+  INSERT INTO legacy_room_plans(room_id,plan_id,legacy_result_key)
+    VALUES(NEW.id,NEW.id,NEW.id::text) ON CONFLICT DO NOTHING;
+  RETURN NEW;
+END $$;
+CREATE OR REPLACE FUNCTION thenext_scope_legacy_participant() RETURNS trigger
+LANGUAGE plpgsql AS $$ BEGIN
+  IF NEW.plan_id IS NULL THEN
+    SELECT plan_id INTO NEW.plan_id FROM legacy_room_plans WHERE room_id=NEW.room_id;
+    IF NEW.plan_id IS NULL THEN RAISE EXCEPTION 'Missing initial plan'; END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='rooms'::regclass AND tgname='thenext_initial_plan_insert') THEN
+    CREATE TRIGGER thenext_initial_plan_insert AFTER INSERT ON rooms FOR EACH ROW EXECUTE FUNCTION thenext_initial_plan_on_room_insert();
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='participants'::regclass AND tgname='thenext_legacy_participant_scope') THEN
+    CREATE TRIGGER thenext_legacy_participant_scope BEFORE INSERT ON participants FOR EACH ROW EXECUTE FUNCTION thenext_scope_legacy_participant();
+  END IF;
+END $$;
 COMMIT;

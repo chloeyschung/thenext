@@ -37,6 +37,12 @@ node --env-file=.env.local scripts/install-plans.mjs --check
 
 Rollback: a failure before COMMIT rolls back atomically; the tested dry run verifies exact original logical state after ROLLBACK. A post-COMMIT readback discrepancy is explicitly reported as `POST_COMMIT_VERIFICATION_FAILED` (also tested); it does not pretend the committed data was rolled back. Stop and inspect read-only schema plus the private backup in that case. Do not drop tables/columns or delete new plans as a down migration. Before any multi-plan usage a previous app release can be restored while keeping additive DDL. **After new plans have attendance, do not blindly restore the old room-wide participant reader**: it would conflate separate plans. Keep the new scoped query layer, pause writes and roll forward or prepare a reviewed compatible rollback release; retained backups/mappings preserve every original. No destructive rollback script is supplied.
 
+## Independent release review
+
+The integration review found a cutover race: the old release can still insert rooms and participants after migration commits but before Vercel changes versions. A failing actual-PostgreSQL regression reproduced a NULL plan assignment. Additive insert triggers now create only a new room's initial plan/mapping and fill only omitted participant plan IDs; explicit later-plan attendance stays independent. The new app tolerates the trigger-created initial row while assigning its authenticated creator in the same transaction. Repeat migration remains idempotent. Migration itself holds transaction-scoped operational write locks; no invented application maintenance flag is needed.
+
+Integrated gates pass **164/164** tests, **29 + 21** real SQL assertions, typegen, TypeScript, lint and build. The lockfile-only compatible `ws` update from 8.21.3 to 8.23.1 resolves the existing production advisory: production dependency audit is clean. Full audit still reports four moderate dev-tool findings through drizzle-kit/esbuild plus one pre-existing critical Windows-only cross-spawn batch-command advisory; these are not production dependencies. Avoid unrelated major/downgrade changes during this release; development remains on macOS, and no public esbuild dev server is used.
+
 ## Reproducible offline QA
 
 PGlite is a scratch-only QA dependency, not added to the production lockfile. No credentials are needed:

@@ -40,7 +40,7 @@ test('new room creates one empty initial plan atomically and authenticated membe
   const {createPlanStore}=await import('../src/lib/plans/store.ts');
   const db=drizzle(client); const meetings=createMeetingStore(db); const plans=createPlanStore(db);
   const room=await meetings.create('새 모임','real-user');
-  const initial=await plans.initial(room.id); assert.equal(initial.roomId,room.id); assert.equal(initial.scheduledDate,null); assert.equal((await plans.attendees(room.id,initial.id)).length,0);
+  const initial=await plans.initial(room.id); assert.equal(initial.creatorUserId,'real-user'); assert.equal(initial.roomId,room.id); assert.equal(initial.scheduledDate,null); assert.equal((await plans.attendees(room.id,initial.id)).length,0);
   const p=await plans.create(room.id,{name:'두번째',scheduledDate:null,scheduledTime:null});
   await plans.acceptRoomInvite(room.id,'real-user');
   assert.equal((await client.query('SELECT * FROM room_memberships WHERE room_id=$1',[room.id])).rows.length,1);
