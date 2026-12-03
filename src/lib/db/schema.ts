@@ -78,6 +78,16 @@ export const participants = pgTable(
   ],
 );
 
+// Durable exactly-once receipts; no private account IDs or travel payload stored.
+export const participantBatches = pgTable("participant_batches", {
+  requestId: uuid("request_id").primaryKey(),
+  roomId: uuid("room_id").notNull(),
+  planId: uuid("plan_id").notNull(),
+  payloadHash: text("payload_hash").notNull(),
+  participantIds: jsonb("participant_ids").$type<string[]>().notNull().default([]),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, table => [foreignKey({ name: "participant_batches_room_plan_fk", columns: [table.roomId, table.planId], foreignColumns: [plans.roomId, plans.id] })]);
+
 // Additive operational state; no foreign key to existing rooms or participant writes.
 export const apiQuotaWindows = pgTable("api_quota_windows", {
   scope: text("scope").primaryKey(),

@@ -26,9 +26,9 @@ test('manual participant form preserves separate travel fields, submits once, re
 });
 test('direct manual route reuses form without private saved places and has explicit back navigation',async()=>{
   const {default:Add}=load('../src/app/room/[slug]/add/page.tsx',{
-    'next/link':{default:'a'},'next/navigation':{notFound(){throw Error('404')}},'@/components/JoinForm':{JoinForm:'join-form'},'@/lib/db/queries':{getRoomBySlug:async()=>({id:'room',name:'모임'})}
+    'next/link':{default:'a'},'next/navigation':{notFound(){throw Error('404')}},'@/components/ManualParticipantForm':{ManualParticipantForm:'join-form'},'@/lib/db/queries':{getRoomBySlug:async()=>({id:'room',name:'모임'})}
   });
   const tree=await Add({params:Promise.resolve({slug:'aB234xyz'})});
-  const form=elements(tree).find(n=>n.type==='join-form');assert.equal(form.props.participationSource,'manual');assert.equal(form.props.savedPlaces,undefined);
+  const form=elements(tree).find(n=>n.type==='join-form');assert.equal(form.props.initialName,undefined);assert.equal(form.props.savedPlaces,undefined);
   assert.ok(elements(tree).some(n=>n.props.href==='/room/aB234xyz'));
 });

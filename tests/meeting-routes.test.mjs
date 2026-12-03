@@ -48,7 +48,7 @@ test('real session wrapper records creator/joiner only from session, anonymous s
 test('self page resolves actual Auth.js sessions, isolates owners and remounts on account changes; manual reads no private store', async () => {
   const auth = fixture(); const keys = new Set(); const owners = [];
   for (const user of ['alice', 'bob', null, 'forged']) {
-    const deps = { 'next/link': { default: 'a' }, 'next/navigation': { notFound() { throw Error('404'); } }, '@/auth': { auth: async () => (await auth.handlers.GET(auth.request(user, '/api/auth/session'))).json() }, '@/lib/db/queries': { getRoomBySlug: async () => ({ id: 'room' }) }, '@/components/JoinForm': { JoinForm: 'join-form' }, '@/lib/saved-places/store': { savedPlaceStore: { list: async id => { owners.push(id); return [{ id: id + '-private' }]; } } } };
+    const deps = { 'next/link': { default: 'a' }, 'next/navigation': { notFound() { throw Error('404'); } }, '@/auth': { auth: async () => (await auth.handlers.GET(auth.request(user, '/api/auth/session'))).json() }, '@/lib/db/queries': { getRoomBySlug: async () => ({ id: 'room' }) }, '@/components/ManualParticipantForm': { ManualParticipantForm: 'join-form' }, '@/components/JoinForm': { JoinForm: 'join-form' }, '@/lib/saved-places/store': { savedPlaceStore: { list: async id => { owners.push(id); return [{ id: id + '-private' }]; } } } };
     const tree = await load('../src/app/room/[slug]/join/page.tsx', deps).default({ params: Promise.resolve({ slug: 'aB234xyz' }) });
     const form = elements(tree).find(n => n.type === 'join-form');
     assert.equal(form.props.initialName, ['alice','bob'].includes(user) ? user : '');

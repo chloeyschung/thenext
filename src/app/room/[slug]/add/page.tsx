@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { JoinForm } from "@/components/JoinForm";
+import { ManualParticipantForm } from "@/components/ManualParticipantForm";
 import { getRoomBySlug, getRoomPlan } from "@/lib/db/queries";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +21,7 @@ export default async function AddParticipantPage({ params }: { params: Promise<{
         <Link href={`${base}/join`} prefetch={false} className="min-h-11 flex flex-1 items-center justify-center rounded-xl border border-slate-200 px-3">내 정보로 참여</Link>
         <span aria-current="page" className="min-h-11 flex flex-1 items-center justify-center rounded-xl bg-blue-50 px-3 font-semibold text-blue-700">다른 참여자 추가</span>
       </nav>
-      <JoinForm key={`${slug}:${planId ?? "initial"}:manual`} slug={slug} planId={planId} participationSource="manual" />
+      <ManualParticipantForm key={`${slug}:${planId ?? "initial"}:manual`} slug={slug} planId={planId} />
     </main>
   );
 }

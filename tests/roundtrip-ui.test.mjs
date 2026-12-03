@@ -84,7 +84,7 @@ test('participant POST validates and forwards every home field; legacy request n
   const saved = [];
   const queries = { getRoomBySlug: async () => ({ id: 'r', slug: 'test', name: null, createdAt: new Date() }),
     addParticipant: async input => { saved.push(input); return { ...input, id: 'p' }; }, listParticipants: async () => saved };
-  const deps = { '@/auth': { auth: fn => fn }, '@/lib/saved-places/http': { privateJson, writeGuard }, '@/lib/db/queries': queries, '@/lib/validation': { addParticipantSchema }, 'next/server': { NextResponse } };
+  const deps = { '@/lib/plans/store': {}, '@/lib/participants/store': {}, '@/lib/participants/input': { readParticipantBody: request => request.json() }, '@/auth': { auth: fn => fn }, '@/lib/saved-places/http': { privateJson, writeGuard }, '@/lib/db/queries': queries, '@/lib/validation': { addParticipantSchema }, 'next/server': { NextResponse } };
   const { POST } = load('../src/app/api/rooms/[slug]/participants/route.ts', deps);
   const params = Promise.resolve({ slug: 'test' });
   const base = { name: '검증', addressLabel: '출발', lat: 37.5, lng: 127, transportMode: 'transit' };
