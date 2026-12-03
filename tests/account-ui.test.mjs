@@ -30,6 +30,7 @@ test('join page only fetches private places for authenticated owner and anonymou
   for (const user of [null, { id: 'owner' }]) {
     let fetched = 0;
     const page = load('../src/app/room/[slug]/join/page.tsx', {
+      'next/link': { default: 'a' },
       'next/navigation': { notFound() { throw Error('404'); } }, '@/auth': { auth: async () => user ? { user } : null },
       '@/lib/db/queries': { getRoomBySlug: async () => ({ id: 'room', name: '검증' }) },
       '@/lib/saved-places/store': { savedPlaceStore: { list: async id => { assert.equal(id, 'owner'); fetched++; return [{ id: 'private' }]; } } },
@@ -52,7 +53,7 @@ test('join selects private saved places independently for departure and home wit
     '@/components/AddressSearchInput': { AddressSearchInput: 'address-search' },
     '@/components/TransportModeToggle': { TransportModeToggle: 'transport-toggle' },
   }, { fetch: async (_url, options) => { sent = JSON.parse(options.body); return { ok: true }; } });
-  const render = savedPlaces => { cursor = 0; return JoinForm({ slug: 'test', savedPlaces }); };
+  const render = savedPlaces => { cursor = 0; return JoinForm({ slug: 'test', savedPlaces, signedInSelf: true }); };
   let tree = render(places);
   assert.equal(elements(tree).filter(n => n.type === 'select').length, 1);
   elements(tree).find(n => n.props.type === 'text').props.onChange({ target: { value: '검증' } });

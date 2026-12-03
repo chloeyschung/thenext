@@ -9,7 +9,7 @@ test('results route streams a read-only saved-results loading skeleton, never im
   const status = elements(tree).find(n => n.props?.role === 'status');
   assert.ok(status, 'loading needs a live status region');
   assert.equal(status.props['aria-busy'], true);
-  assert.match(text(status), /저장된 결과를 불러오고 있어요/);
+  assert.match(text(status), /추천을 불러오고 있어요/);
   assert.doesNotMatch(text(status), /계산하는 중/);
   assert.ok(elements(tree).some(n => n.props?.className?.includes?.('progress-indeterminate')));
   assert.equal(elements(tree).filter(n => n.props?.className?.includes?.('skeleton-card')).length, 3);

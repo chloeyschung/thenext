@@ -15,11 +15,17 @@ type Props = {
   slug: string;
   savedPlaces?: SavedPlace[];
   participationSource?: "self" | "manual";
+  signedInSelf?: boolean;
+  initialName?: string;
+  savedPlacesError?: boolean;
 };
 
-export function JoinForm({ slug, savedPlaces = [], participationSource = "self" }: Props) {
+export function JoinForm({ slug, savedPlaces = [], participationSource = "self", signedInSelf = false, initialName = "", savedPlacesError = false }: Props) {
+  const manual = participationSource === "manual";
+  const privateSelf = signedInSelf && !manual;
+  // Server-resolved initial values only. No late fetch may overwrite an edited draft.
   const [submitted, setSubmitted] = useState<"account" | "browser" | "unavailable" | null>(null);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(privateSelf ? initialName : "");
   const [place, setPlace] = useState<PlaceSuggestion | null>(null);
   const [mode, setMode] = useState<TransportMode>("transit");
   const [sameHome, setSameHome] = useState(true);
@@ -28,7 +34,6 @@ export function JoinForm({ slug, savedPlaces = [], participationSource = "self" 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const submitLock = useRef(false);
-  const manual = participationSource === "manual";
 
   const home = sameHome ? place : homePlace;
   const canSubmit = name.trim().length > 0 && place !== null && home !== null && !isSubmitting;
@@ -75,14 +80,14 @@ export function JoinForm({ slug, savedPlaces = [], participationSource = "self" 
   }
 
   function savedPicker(label: string, onChange: (place: PlaceSuggestion | null) => void) {
-    if (!savedPlaces.length) return null;
-    return <select aria-label={`저장한 장소에서 ${label} 선택`} value="" className="w-full rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-sm text-blue-800" onChange={(event) => {
+    if (!privateSelf || savedPlacesError || !savedPlaces.length) return null;
+    return <label className="block space-y-1"><span className="text-sm font-medium text-blue-800">내 저장 장소에서 {label} 선택</span><select aria-label={`저장한 장소에서 ${label} 선택`} value="" className="min-h-11 w-full rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-sm text-blue-800" onChange={(event) => {
       const saved = savedPlaces.find(item => item.id === event.target.value);
       if (saved) onChange({ label: saved.addressLabel, detail: saved.detail, lat: saved.lat, lng: saved.lng });
     }}>
       <option value="" disabled>저장한 장소에서 선택</option>
       {savedPlaces.map(saved => <option key={saved.id} value={saved.id}>{saved.label} — {saved.addressLabel}</option>)}
-    </select>;
+    </select></label>;
   }
 
   if (submitted) return <section className="space-y-5">
@@ -96,6 +101,10 @@ export function JoinForm({ slug, savedPlaces = [], participationSource = "self" 
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
+      {privateSelf && <section aria-label="내 저장 장소" className="space-y-2 rounded-xl bg-blue-50 px-4 py-3 text-sm">
+        <div className="flex items-center justify-between gap-3"><h2 className="font-semibold text-blue-900">내 저장 장소</h2><Link href="/account/places" prefetch={false} className="min-h-11 inline-flex items-center text-blue-700 underline underline-offset-4">장소 관리</Link></div>
+        {savedPlacesError ? <p role="status">저장 장소를 불러오지 못했어요. 직접 입력하거나 <a href={`/room/${slug}/join`} className="text-blue-700 underline">다시 확인하기</a></p> : savedPlaces.length ? <p>출발지와 귀가지를 각각 골라주세요.</p> : <p role="status">저장한 장소가 없어요. 장소 관리에서 추가하거나 직접 입력해주세요.</p>}
+      </section>}
       <label className="block space-y-2">
         <span className="text-sm font-medium">이름</span>
         <input

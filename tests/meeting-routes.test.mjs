@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import NextAuth from 'next-auth';
 import { NextRequest } from 'next/server.js';
 import { buildAuthConfig } from '../src/lib/auth/config.ts';
-import { load } from './helpers.mjs';
+import { load, elements } from './helpers.mjs';
 
 function fixture() {
   const tokens = new Map(['alice', 'bob'].map(id => [crypto.randomUUID(), id]));
@@ -43,6 +43,23 @@ test('real session wrapper records creator/joiner only from session, anonymous s
   assert.equal((await create(auth.request('alice', '/api/rooms', 'POST', { name: 'bad' }, 'https://evil.example'), {})).status, 403);
   assert.equal((await join(auth.request('alice', '/api/rooms/aB234xyz/participants', 'POST', input, 'https://evil.example'), ctx)).status, 403);
   assert.equal(actions.length, before);
+});
+
+test('self page resolves actual Auth.js sessions, isolates owners and remounts on account changes; manual reads no private store', async () => {
+  const auth = fixture(); const keys = new Set(); const owners = [];
+  for (const user of ['alice', 'bob', null, 'forged']) {
+    const deps = { 'next/link': { default: 'a' }, 'next/navigation': { notFound() { throw Error('404'); } }, '@/auth': { auth: async () => (await auth.handlers.GET(auth.request(user, '/api/auth/session'))).json() }, '@/lib/db/queries': { getRoomBySlug: async () => ({ id: 'room' }) }, '@/components/JoinForm': { JoinForm: 'join-form' }, '@/lib/saved-places/store': { savedPlaceStore: { list: async id => { owners.push(id); return [{ id: id + '-private' }]; } } } };
+    const tree = await load('../src/app/room/[slug]/join/page.tsx', deps).default({ params: Promise.resolve({ slug: 'aB234xyz' }) });
+    const form = elements(tree).find(n => n.type === 'join-form');
+    assert.equal(form.props.initialName, ['alice','bob'].includes(user) ? user : '');
+    assert.equal(form.props.savedPlaces.length, ['alice','bob'].includes(user) ? 1 : 0);
+    if (form.props.savedPlaces.length) assert.equal(form.props.savedPlaces[0].id, user + '-private');
+    keys.add(form.key);
+    const manual = await load('../src/app/room/[slug]/add/page.tsx', deps).default({ params: Promise.resolve({ slug: 'aB234xyz' }) });
+    assert.equal(elements(manual).find(n => n.type === 'join-form').props.savedPlaces, undefined);
+    assert.ok(elements(manual).some(n => n.props.href === '/room/aB234xyz/join'));
+  }
+  assert.deepEqual(owners, ['alice','bob']); assert.equal(keys.size, 3);
 });
 
 test('my meetings read is no-store, session scoped, robust for new accounts, rejects forged cookies and cannot import guest history', async () => {

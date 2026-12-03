@@ -20,6 +20,7 @@ test('browser recent history renders untrusted names as text, safe relative link
 test('room reentry shows pending then result availability without computing or prefetching results', async () => {
   for (const count of [1, 2]) {
     const { default: RoomPage } = load('../src/app/room/[slug]/page.tsx', {
+      '@/lib/protections/results': { storedResults: async () => ({status: 'missing', candidates: []}) },
       'next/link': { default: 'a' }, 'next/navigation': { notFound() { throw Error('404'); } },
       '@/components/ShareLink': { ShareLink: 'share-link' },
       '@/lib/db/queries': { getRoomBySlug: async () => ({ id: 'room', name: '금요일' }), listParticipants: async () => Array.from({ length: count }, (_, i) => ({ id: String(i), name: '합성', transportMode: 'transit' })) },

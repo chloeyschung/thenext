@@ -16,7 +16,11 @@ export default async function AddParticipantPage({ params }: { params: Promise<{
         <h1>참여자 추가</h1>
         <p>{room.name ?? "모임"}에 함께할 분의 정보를 입력해주세요.</p>
       </header>
-      <JoinForm slug={slug} participationSource="manual" />
+      <nav aria-label="참여 방식" className="mb-6 flex gap-2 text-sm">
+        <Link href={`/room/${slug}/join`} prefetch={false} className="min-h-11 flex flex-1 items-center justify-center rounded-xl border border-slate-200 px-3">내 정보로 참여</Link>
+        <span aria-current="page" className="min-h-11 flex flex-1 items-center justify-center rounded-xl bg-blue-50 px-3 font-semibold text-blue-700">다른 참여자 추가</span>
+      </nav>
+      <JoinForm key={`${slug}:manual`} slug={slug} participationSource="manual" />
     </main>
   );
 }

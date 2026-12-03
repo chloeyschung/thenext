@@ -15,25 +15,25 @@ function component(saved = false) {
 }
 
 test('initial calculate never runs on render and only explicit click POSTs with pending spinner and double-click guard', async () => {
-  const f = component(); let tree = f.render(); assert.equal(f.requests(), 0); assert.match(text(tree), /추천 계산하기/);
+  const f = component(); let tree = f.render(); assert.equal(f.requests(), 0); assert.match(text(tree), /추천 장소 찾기/);
   const button = elements(tree).find(n => n.type === 'button');
   const waiting = button.props.onClick(); button.props.onClick();
-  tree = f.render(); assert.equal(f.requests(), 1); assert.match(text(tree), /계산 중/);
+  tree = f.render(); assert.equal(f.requests(), 1); assert.match(text(tree), /찾는 중/);
   assert.equal(elements(tree).find(n => n.type === 'button').props.disabled, true);
   assert.ok(elements(tree).some(n => n.props?.className?.includes('spinner')));
   f.finish(true); await waiting; assert.equal(f.refreshed(), 1);
 });
 
 test('recalculate warns before provider calls, cancellation is free and failure keeps prior results visible', async () => {
-  const f = component(true); let tree = f.render(); assert.match(text(tree), /다시 계산/);
+  const f = component(true); let tree = f.render(); assert.match(text(tree), /추천 다시 찾기/);
   elements(tree).find(n => n.type === 'button').props.onClick(); tree = f.render();
   assert.match(text(tree), /기존 결과/); assert.match(text(tree), /외부 API.*호출/); assert.equal(f.requests(), 0);
   elements(tree).find(n => n.type === 'button' && text(n) === '취소').props.onClick();
   assert.equal(f.requests(), 0); tree = f.render();
   elements(tree).find(n => n.type === 'button').props.onClick(); tree = f.render();
-  const waiting = elements(tree).find(n => n.type === 'button' && /호출하고/.test(text(n))).props.onClick();
+  const waiting = elements(tree).find(n => n.type === 'button' && text(n) === '새로 찾기').props.onClick();
   assert.equal(f.requests(), 1); f.finish(false); await waiting; tree = f.render();
-  assert.equal(f.refreshed(), 0); assert.match(text(tree), /오프라인 계산 실패/); assert.match(text(tree), /기존 결과.*유지/);
+  assert.equal(f.refreshed(), 0); assert.match(text(tree), /지금은 추천 장소를 찾지 못했어요/); assert.match(text(tree), /기존 결과.*유지/);
 });
 
 test('missing stored result has readable CTA, changing food only looks up, saved timestamp is actual Korean date not visit time', async () => {

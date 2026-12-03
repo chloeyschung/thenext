@@ -45,7 +45,7 @@ test('GET API and server page never compute/write even missing, expired, prefetc
   assert.deepEqual(f.counts(), { computations: 0, writes: 0 });
   f.setDown();
   assert.equal((await f.route.GET(new Request('https://local/api'), { params })).status, 503);
-  assert.match(text(await f.page({ params })), /불러올 수 없/);
+  assert.match(text(await f.page({ params })), /불러오지 못했어요/);
   assert.deepEqual(f.counts(), { computations: 0, writes: 0 });
 });
 

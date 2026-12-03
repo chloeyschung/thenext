@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { ShareLink } from "@/components/ShareLink";
 import { getRoomBySlug, listParticipants } from "@/lib/db/queries";
+import { storedResults } from "@/lib/protections/results";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,9 @@ export default async function RoomPage({
 
   const participants = await listParticipants(room.id);
   const canSeeResults = participants.length >= 2;
+  // Exact default-condition lookup only; room navigation must never compute.
+  const saved = canSeeResults ? await storedResults(room.id, participants, { kind: "restaurant" }) : null;
+  const resultLabel = saved?.status === "cached" ? "추천 결과 보기" : saved?.status === "missing" ? "추천 장소 찾기" : "추천 확인하기";
 
   return (
     <main className="app-page room-page">
@@ -29,7 +33,7 @@ export default async function RoomPage({
         </p>
       </header>
 
-      <p role="status" className="rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-800">{canSeeResults ? "2명 이상 입력했어요. 원할 때 결과를 확인해보세요." : "참여자를 기다리고 있어요. 2명 이상 입력하면 결과를 볼 수 있어요."}</p>
+      <p role="status" className="rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-800">{canSeeResults ? saved?.status === "cached" ? "함께 갈 장소 추천이 준비됐어요." : "이제 함께 갈 장소를 찾아볼 수 있어요." : "참여자를 기다리고 있어요. 2명 이상 입력하면 만날 곳을 찾을 수 있어요."}</p>
       <ShareLink slug={slug} refreshStatus />
 
       <section className="space-y-3">
@@ -65,7 +69,7 @@ export default async function RoomPage({
             prefetch={false}
             className="primary-button w-full"
           >
-            결과 보기
+            {resultLabel}
           </Link>
         ) : (
           <p className="text-center text-sm text-neutral-500">

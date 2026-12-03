@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import type { SavedPlace } from "@/lib/saved-places/http";
 
 import { JoinForm } from "@/components/JoinForm";
 import { getRoomBySlug } from "@/lib/db/queries";
@@ -16,7 +18,13 @@ export default async function JoinPage({
   const room = await getRoomBySlug(slug);
   if (!room) notFound();
   const session = await auth();
-  const savedPlaces = session?.user?.id ? await savedPlaceStore.list(session.user.id) : [];
+  const user = session?.user?.id ? session.user : null;
+  let savedPlaces: SavedPlace[] = [];
+  let savedPlacesError = false;
+  if (user) {
+    try { savedPlaces = await savedPlaceStore.list(user.id); }
+    catch { savedPlacesError = true; }
+  }
 
   return (
     <main data-focused-flow="join" className="app-page flex flex-col gap-8">
@@ -29,7 +37,11 @@ export default async function JoinPage({
         </p>
       </header>
 
-      <JoinForm slug={slug} savedPlaces={savedPlaces} />
+      <nav aria-label="참여 방식" className="flex gap-2 text-sm">
+        <span aria-current="page" className="min-h-11 flex flex-1 items-center justify-center rounded-xl bg-blue-50 px-3 font-semibold text-blue-700">내 정보로 참여</span>
+        <Link href={`/room/${slug}/add`} prefetch={false} className="min-h-11 flex flex-1 items-center justify-center rounded-xl border border-slate-200 px-3">다른 참여자 추가</Link>
+      </nav>
+      <JoinForm key={`${slug}:self:${user?.id ?? "guest"}`} slug={slug} savedPlaces={savedPlaces} signedInSelf={Boolean(user)} initialName={user?.name ?? ""} savedPlacesError={savedPlacesError} />
     </main>
   );
 }
