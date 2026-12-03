@@ -92,13 +92,13 @@ export function JoinForm({ slug, planId, savedPlaces = [], participationSource =
     </select></label>;
   }
 
-  if (submitted) return <section className="space-y-5">
+  if (submitted) return <section className="success-panel space-y-5">
     <h2 className="text-xl font-semibold">{manual ? "참여자를 추가했어요" : "제출했어요"}</h2>
     <p className="text-sm text-slate-600">다른 참여자를 기다리는 동안 화면을 나가도 괜찮아요.</p>
     <p className="text-sm text-slate-500">{submitted === "account" ? "내 모임에서 언제든 다시 확인할 수 있어요." : submitted === "browser" ? "같은 브라우저의 최근 모임에서 30일 동안 다시 확인할 수 있어요." : "이 브라우저에는 기록을 저장할 수 없어요. 참여 링크를 복사해두세요."}</p>
-    <Link href={base} prefetch={false} className="block rounded-xl bg-blue-600 px-4 py-3 text-center font-semibold text-white">{planId ? "약속으로 가기" : "모임으로 가기"}</Link>
+    <Link href={base} prefetch={false} className="primary-button w-full">{planId ? "약속으로 가기" : "모임으로 가기"}</Link>
     <ShareLink slug={slug} invitePath={planId ? `${base}/join` : undefined} />
-    <Link href="/meetings" className="block text-center text-sm font-medium text-blue-600">{submitted === "account" ? "내 모임" : "최근 모임"}</Link>
+    <Link href="/meetings" className="text-link block min-h-11 py-3 text-center text-sm font-medium text-blue-600">{submitted === "account" ? "내 모임" : "최근 모임"}</Link>
   </section>;
 
   return (
@@ -150,7 +150,7 @@ export function JoinForm({ slug, planId, savedPlaces = [], participationSource =
         type="submit"
         disabled={!canSubmit}
         aria-busy={isSubmitting}
-        className="flex w-full items-center justify-center gap-2 rounded-lg bg-neutral-900 px-4 py-3 font-medium text-white disabled:opacity-40 dark:bg-neutral-100 dark:text-neutral-900"
+        className="primary-button w-full gap-2 disabled:opacity-40"
       >
         {isSubmitting ? <><Spinner />{manual ? "추가 중" : "제출 중"}</> : manual ? "참여자 추가하기" : "제출하기"}
       </button>

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import type { SavedPlace } from "@/lib/saved-places/http";
 
 import { JoinForm } from "@/components/JoinForm";
+import { ParticipationTabs } from "@/components/ParticipationTabs";
 import { getRoomBySlug, getRoomPlan } from "@/lib/db/queries";
 import { auth } from "@/auth";
 import { savedPlaceStore } from "@/lib/saved-places/store";
@@ -39,11 +40,9 @@ export default async function JoinPage({
         </p>
       </header>
 
-      <nav aria-label="참여 방식" className="flex gap-2 text-sm">
-        <span aria-current="page" className="min-h-11 flex flex-1 items-center justify-center rounded-xl bg-blue-50 px-3 font-semibold text-blue-700">내 정보로 참여</span>
-        <Link href={`${base}/add`} prefetch={false} className="min-h-11 flex flex-1 items-center justify-center rounded-xl border border-slate-200 px-3">다른 참여자 추가</Link>
-      </nav>
-      <JoinForm key={`${slug}:${planId ?? "initial"}:self:${user?.id ?? "guest"}`} slug={slug} planId={planId} savedPlaces={savedPlaces} signedInSelf={Boolean(user)} initialName={user?.name ?? ""} savedPlacesError={savedPlacesError} />
+      <ParticipationTabs base={base} active="self">
+        <JoinForm key={`${slug}:${planId ?? "initial"}:self:${user?.id ?? "guest"}`} slug={slug} planId={planId} savedPlaces={savedPlaces} signedInSelf={Boolean(user)} initialName={user?.name ?? ""} savedPlacesError={savedPlacesError} />
+      </ParticipationTabs>
     </main>
   );
 }

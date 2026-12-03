@@ -100,7 +100,9 @@ test('deleting batch rows: replay returns the stored original response and never
   for(const id of first.ids)assert.equal((await store.remove(room,room,id)).status,'ok');
   const count=async()=>(await client.query('SELECT count(*)::int AS n FROM participants')).rows[0].n;
   const after=await count();
-  assert.deepEqual(await batches.add(room,room,input),first);
+  const replay=await batches.add(room,room,input);
+  // Same receipt IDs; the public summary reflects only rows that still exist.
+  assert.deepEqual(replay.ids,first.ids);assert.deepEqual(replay.participants,[]);
   assert.equal(await count(),after);
   for(const id of first.ids)assert.equal(await row(client,id),undefined);
  }finally{await client.close();}

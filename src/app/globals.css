@@ -97,9 +97,53 @@ body:has([data-focused-flow=join]) .header-actions { display: none; }
   .create-card, .profile-card, .signin-card { padding: 18px; }
   .meeting-row { flex-wrap: wrap; }
 }
+.secondary-button:hover { background: #f5f8ff; border-color: #c7d7f5; }
+.secondary-button:disabled:hover { background: white; border-color: #dbe4f2; }
+.icon-button { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0 10px; border-radius: 10px; }
+.icon-button:hover { background: #f1f5f9; color: #334155; }
+.pressable:hover { background: #f8fafc; }
+.text-link:hover { color: #1d4ed8; }
+
+/* Participation mode switch: a segmented control with a sliding indicator. */
+.segmented { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 14px; background: #eef2f7; }
+.segmented-indicator { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 10px; background: white; box-shadow: 0 1px 3px #0f172a14, 0 1px 1px #0f172a0a; }
+.segmented[data-active=manual] .segmented-indicator { transform: translateX(100%); }
+.segmented-tab { position: relative; z-index: 1; min-height: 44px; display: flex; align-items: center; justify-content: center; padding: 0 10px; border-radius: 10px; color: #64748b; font-size: 14px; font-weight: 550; text-align: center; }
+.segmented-tab:hover { color: #334155; }
+.segmented-tab[aria-selected=true] { color: #1d4ed8; font-weight: 700; }
+.participation-tabs > .tab-panel { margin-top: 24px; }
+.tab-panel.is-leaving { opacity: .45; pointer-events: none; }
+
+/* Success state after adding people. */
+.success-heading { display: flex; align-items: flex-start; gap: 12px; }
+.success-check { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 14px; background: #eaf1ff; color: #2563eb; }
+.added-list { display: grid; gap: 10px; }
+.added-card { display: flex; align-items: flex-start; gap: 12px; min-width: 0; padding: 14px 16px; border: 1px solid #e2e8f0; border-radius: 14px; background: white; }
+.added-avatar { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: #f1f5f9; color: #334155; font-weight: 700; font-size: 15px; }
+.added-route { margin-top: 2px; color: #475569; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.added-modes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.added-modes > span { padding: 3px 8px; border-radius: 7px; background: #f1f5f9; color: #475569; font-size: 12px; font-weight: 550; }
+
 @media (prefers-reduced-motion: no-preference) {
-  .tab-link, .primary-button { transition: background-color .15s ease; }
+  /* Interaction motion: short, subtle, shared by every action surface. */
+  .primary-button, .secondary-button, .icon-button, .pressable, .tab-link, .tab-icon, .segmented-tab, .text-link { transition: transform 120ms ease, opacity 120ms ease, background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease; }
+  .primary-button:not(:disabled):active, .secondary-button:not(:disabled):active { transform: scale(.98); opacity: .92; }
+  .icon-button:not(:disabled):active, .pressable:not(:disabled):active, .segmented-tab:active, .text-link:active { transform: scale(.96); opacity: .85; }
+  .tab-link:active .tab-icon { transform: scale(.92); }
+  .segmented-indicator { transition: transform 200ms cubic-bezier(.2, .8, .2, 1); }
+  .tab-panel { animation: panel-in 180ms ease-out both; transition: opacity 150ms ease; }
+  .enter-card, .success-panel { animation: card-in 180ms ease-out both; }
+  .person-card { transition: opacity 160ms ease, transform 160ms ease; }
+  .person-card.is-leaving { opacity: 0; transform: scale(.98); }
 }
+@media (prefers-reduced-motion: reduce) {
+  /* Interaction motion off: state still changes, just without movement. */
+  .primary-button, .secondary-button, .icon-button, .pressable, .tab-link, .tab-icon, .segmented-tab, .segmented-indicator, .tab-panel, .person-card, .text-link { transition: none; }
+  .tab-panel, .enter-card, .success-panel { animation: none; }
+  .primary-button:active, .secondary-button:active, .icon-button:active, .pressable:active, .segmented-tab:active, .tab-link:active .tab-icon { transform: none; }
+}
+@keyframes panel-in { from { opacity: 0; transform: translateY(4px); } }
+@keyframes card-in { from { opacity: 0; transform: translateY(6px); } }
 
 /* Compact, searchable account meeting list. */
 .meetings-page { padding-top: 24px; }

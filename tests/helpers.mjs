@@ -21,6 +21,11 @@ export function sharedUiDeps() {
   uiDeps['@/components/ParticipantActions'] = { ParticipantActions: 'participant-actions' };
   uiDeps['@/lib/plans/input'] = load('../src/lib/plans/input.ts');
   uiDeps['@/components/Spinner'] = load('../src/components/Spinner.tsx');
+  // Real tab markup (links, ARIA) with inert hooks, so page tests see actual mode hrefs.
+  uiDeps['@/components/ParticipationTabs'] = load('../src/components/ParticipationTabs.tsx', {
+    react: { useState: initial => [initial, () => {}], useRef: current => ({ current }), useId: () => 'tabs', useEffect() {} },
+    'next/navigation': { useRouter: () => ({ push() {} }) },
+  });
   uiDeps['@/components/MeetingList'] = load('../src/components/MeetingList.tsx', {
     react: { useState: initial => [initial, () => {}], useId: () => 'meeting-search' },
     'next/link': { default: 'a' },

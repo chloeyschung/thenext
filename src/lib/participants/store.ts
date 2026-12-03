@@ -1,10 +1,20 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, count, eq, inArray } from "drizzle-orm";
 import { db } from "../db/client";
 import { participantBatches, participants, plans, roomMemberships } from "../db/schema";
 import { manualBatchSchema, type ManualBatchInput } from "./input";
 import { editParticipantSchema } from "../validation";
+/** Public route summary of a created attendee. No account linkage or coordinates. */
+export type AddedParticipant = { id: string; name: string; addressLabel: string; homeAddressLabel: string | null; transportMode: string; returnTransportMode: string | null };
+const summaryColumns = { id: participants.id, name: participants.name, addressLabel: participants.addressLabel, homeAddressLabel: participants.homeAddressLabel, transportMode: participants.transportMode, returnTransportMode: participants.returnTransportMode };
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+async function receipt(tx: Tx, roomId: string, planId: string, ids: string[]) {
+  const rows = ids.length ? await tx.select(summaryColumns).from(participants).where(and(eq(participants.roomId, roomId), eq(participants.planId, planId), inArray(participants.id, ids))) : [];
+  const byId = new Map(rows.map(row => [row.id, row]));
+  const [total] = await tx.select({ value: count() }).from(participants).where(and(eq(participants.roomId, roomId), eq(participants.planId, planId)));
+  return { ids, participants: ids.flatMap(id => byId.get(id) ?? []) as AddedParticipant[], planParticipantCount: Number(total?.value ?? 0) };
+}
 export function createParticipantBatchStore(database: typeof db) {
   return { async add(roomId: string, planId: string, input: ManualBatchInput, userId?: string) {
     const parsed = manualBatchSchema.parse(input);
@@ -16,16 +26,16 @@ export function createParticipantBatchStore(database: typeof db) {
       // be retried; a committed claim always returns the original IDs.
       const claimed = await tx.insert(participantBatches).values({ requestId: parsed.requestId, roomId, planId, payloadHash: hash, participantIds: [] }).onConflictDoNothing().returning();
       if (!claimed.length) {
-        const [receipt] = await tx.select().from(participantBatches).where(eq(participantBatches.requestId, parsed.requestId));
-        if (!receipt || receipt.payloadHash !== hash || receipt.roomId !== roomId || receipt.planId !== planId) throw new Error("IDEMPOTENCY_CONFLICT");
-        return { ids: receipt.participantIds };
+        const [stored] = await tx.select().from(participantBatches).where(eq(participantBatches.requestId, parsed.requestId));
+        if (!stored || stored.payloadHash !== hash || stored.roomId !== roomId || stored.planId !== planId) throw new Error("IDEMPOTENCY_CONFLICT");
+        return receipt(tx, roomId, planId, stored.participantIds);
       }
       const rows = await tx.insert(participants).values(parsed.participants.map(person => ({ name: person.name, addressLabel: person.addressLabel, lat: person.lat, lng: person.lng, transportMode: person.transportMode, homeAddressLabel: person.homeAddressLabel, homeLat: person.homeLat, homeLng: person.homeLng, returnTransportMode: person.returnTransportMode, roomId, planId, participantUserId: null }))).returning({ id: participants.id });
       const ids = rows.map(row => row.id);
       if (userId) await tx.insert(roomMemberships).values({ roomId, userId }).onConflictDoNothing();
       await tx.update(plans).set({ updatedAt: new Date() }).where(and(eq(plans.roomId, roomId), eq(plans.id, planId)));
       await tx.update(participantBatches).set({ participantIds: ids }).where(eq(participantBatches.requestId, parsed.requestId));
-      return { ids };
+      return receipt(tx, roomId, planId, ids);
     });
   } };
 }
