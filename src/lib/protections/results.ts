@@ -31,6 +31,43 @@ export async function storedResults(
   }
 }
 
+export type RoomStoredResults = ProtectedResults & { options?: CandidateOptions };
+
+/** Discover saved conditions, but never trust metadata without the current exact fingerprint. */
+export async function roomStoredResults(
+  room: string, participants: Participant[], options: { store?: ProtectionStore } = {},
+): Promise<RoomStoredResults> {
+  try {
+    const provider = process.env.TRANSIT_PROVIDER === "odsay" ? "odsay" : "tmap";
+    const rows = await (options.store ?? protectionStore).list(room);
+    const matches = rows.flatMap(row => {
+      if (!Array.isArray(row.candidates) || !Number.isFinite(Date.parse(row.computedAt))) return [];
+      if (row.options != null && (typeof row.options !== "object" || Array.isArray(row.options)
+        || !["restaurant", "station"].includes(row.options.kind ?? "")
+        || Object.keys(row.options).some(key => !["kind", "food"].includes(key)))) return [];
+      // Old rows have no reversible options metadata. Only known, exact fingerprints
+      // establish their conditions; never infer food from a venue's category/name.
+      const choices = row.options == null ? [{ kind: "restaurant" as const }, { kind: "station" as const }]
+        : [row.options];
+      for (const choice of choices) {
+        try {
+          const normalized = normalizeCandidateOptions(choice);
+          if (calculationFingerprint(participants, provider, normalized) === row.fingerprint) {
+            return [{ row, normalized }];
+          }
+        } catch { /* Invalid metadata is not a saved selection. */ }
+      }
+      return [];
+    }).sort((a, b) => Date.parse(b.row.computedAt) - Date.parse(a.row.computedAt)
+      || a.row.fingerprint.localeCompare(b.row.fingerprint));
+    const selected = matches[0];
+    return selected ? { ...completed("cached", selected.row, selected.normalized), options: selected.normalized }
+      : { status: "missing", candidates: [] };
+  } catch {
+    return { status: "unavailable", candidates: [], message: "저장된 결과를 불러올 수 없어요. 새 계산은 실행하지 않았어요." };
+  }
+}
+
 /** Mutating calculation. Call only from a validated explicit POST action. */
 export async function protectedResults(
   room: string,
@@ -63,7 +100,7 @@ export async function protectedResults(
       ...(eta.estimated && eta.transportMode === "transit" && (state.quotaDenied || state.quotaUnavailable)
         ? { estimateReason: state.quotaDenied ? "quota" as const : "protection-unavailable" as const } : {}),
     })) }));
-    const saved = { candidates, computedAt: new Date().toISOString() };
+    const saved = { candidates, computedAt: new Date().toISOString(), options: candidateOptions };
     if (!(await store.publish(room, fingerprint, owner, saved))) return busy();
     return completed("ready", saved, candidateOptions);
   } catch (error) {

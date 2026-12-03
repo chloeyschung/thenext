@@ -17,7 +17,7 @@ function load(file, deps = {}, globals = {}) {
   }).outputText;
   const exports = {};
   const resolved = { ...sharedUiDeps(), ...deps };
-  runInNewContext(source, { exports, require: (id) => id in resolved ? resolved[id] : nativeRequire(id), ...globals });
+  runInNewContext(source, { exports, URLSearchParams, require: (id) => id in resolved ? resolved[id] : nativeRequire(id), ...globals });
   return exports;
 }
 function elements(node) {
@@ -106,7 +106,7 @@ test('room lists separate home and modes and results explain roundtrip minimax w
     '@/lib/midpoint/options': candidateOptions,
     '@/lib/db/queries': { getRoomBySlug: async () => ({ id: 'r', name: '검증' }), listParticipants: async () => [participant, { ...participant, id: 'b' }] },
     '@/components/ShareLink': { ShareLink: 'share' }, '@/components/KakaoMap': { KakaoMap: 'map' }, '@/components/CandidateCard': { CandidateCard: 'candidate' },
-    '@/lib/protections/results': { storedResults: async () => ({ status: 'cached', candidates: [{ etas: [{ estimated: true, estimateReason: 'quota' }] }] }) } };
+    '@/lib/protections/results': { roomStoredResults: async () => ({ status: 'cached', candidates: [], options: { kind: 'restaurant' } }), storedResults: async () => ({ status: 'cached', candidates: [{ etas: [{ estimated: true, estimateReason: 'quota' }] }] }) } };
   const params = Promise.resolve({ slug: 'test' });
   const room = text(await load('../src/app/room/[slug]/page.tsx', deps).default({ params }));
   assert.match(room, /갈 때.*출발/); assert.match(room, /돌아올 때.*귀가/);

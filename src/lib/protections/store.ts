@@ -1,6 +1,6 @@
 import "server-only";
 import { sql } from "@vercel/postgres";
-import type { RankedCandidate } from "@/types/domain";
+import type { CandidateOptions, RankedCandidate } from "@/types/domain";
 
 export const CACHE_SECONDS = 600; // Legacy cache migration only; saved results never expire.
 export const LEASE_SECONDS = 180;
@@ -10,11 +10,12 @@ export function getTmapCap(value = process.env.TMAP_ROLLING_24H_CAP): number {
   return value && /^[1-9]\d*$/.test(value) && Number(value) <= 500 ? Number(value) : TMAP_CAP;
 }
 export const TMAP_SCOPE = "tmap:summary";
-export type SavedResult = { candidates: RankedCandidate[]; computedAt: string };
+export type SavedResult = { candidates: RankedCandidate[]; computedAt: string; options?: CandidateOptions | null };
 
 export interface ProtectionStore {
   reserve(scope?: string): Promise<boolean>;
   read(room: string, fingerprint: string): Promise<SavedResult | null>;
+  list(room: string): Promise<(SavedResult & { fingerprint: string })[]>;
   acquire(room: string, fingerprint: string, owner: string): Promise<boolean>;
   isOwner(room: string, owner: string): Promise<boolean>;
   publish(room: string, fingerprint: string, owner: string, value: SavedResult): Promise<boolean>;
@@ -43,6 +44,12 @@ export const protectionStore: ProtectionStore = {
     const row = result.rows[0];
     return row ? { candidates: row.payload, computedAt: new Date(row.computed_at).toISOString() } : null;
   },
+  async list(room) {
+    const result = await sql`SELECT fingerprint, payload, computed_at, options FROM saved_calculation_results
+      WHERE room_key=${room} ORDER BY computed_at DESC, fingerprint`;
+    return result.rows.map(row => ({ fingerprint: row.fingerprint, candidates: row.payload,
+      computedAt: new Date(row.computed_at).toISOString(), options: row.options }));
+  },
   async acquire(room, _fingerprint, owner) {
     // Lease acquisition must never erase any previous result, including legacy payloads.
     const result = await sql`INSERT INTO calculation_cache (room_key, owner, lease_until)
@@ -64,9 +71,10 @@ export const protectionStore: ProtectionStore = {
       UPDATE calculation_cache SET owner=NULL, lease_until=NULL
       WHERE room_key=${room} AND owner=${owner} AND lease_until > clock_timestamp()
       RETURNING room_key
-    ) INSERT INTO saved_calculation_results (room_key, fingerprint, payload, computed_at)
-      SELECT room_key, ${fingerprint}, ${JSON.stringify(value.candidates)}::jsonb, ${value.computedAt}::timestamptz FROM held
-      ON CONFLICT (room_key, fingerprint) DO UPDATE SET payload=EXCLUDED.payload, computed_at=EXCLUDED.computed_at
+    ) INSERT INTO saved_calculation_results (room_key, fingerprint, payload, computed_at, options)
+      SELECT room_key, ${fingerprint}, ${JSON.stringify(value.candidates)}::jsonb, ${value.computedAt}::timestamptz,
+        ${JSON.stringify(value.options ?? null)}::jsonb FROM held
+      ON CONFLICT (room_key, fingerprint) DO UPDATE SET payload=EXCLUDED.payload, computed_at=EXCLUDED.computed_at, options=EXCLUDED.options
       RETURNING room_key`;
     return result.rowCount === 1;
   },

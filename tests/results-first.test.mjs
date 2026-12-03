@@ -27,10 +27,9 @@ test('limited region coverage remains visible instead of disappearing inside tec
  assert.match(primaryText(tree),/추천 범위가 제한됐어요/);
 });
 
-test('room labels explicit first search versus exact default saved result using lookup only',async()=>{
- for(const [status,label] of [['missing','추천 장소 찾기'],['cached','추천 결과 보기'],['unavailable','추천 확인하기']]){
-  let calls=0;const d=deps(status);d['@/lib/protections/results'].storedResults=async(_r,p,o)=>{calls++;assert.equal(p.length,2);assert.equal(o.kind,'restaurant');return {status,candidates:[]}};
-  const tree=await load('../src/app/room/[slug]/page.tsx',d).default({params});
-  const link=elements(tree).find(n=>n.props.href==='/room/synthetic/results');assert.equal(text(link),label);assert.equal(link.props.prefetch,false);assert.equal(calls,1);
- }
+test('room selection lookup runs once and unavailable storage never offers a calculation',async()=>{
+ let calls=0; const d=deps(); d['@/lib/protections/results'].roomStoredResults=async(_r,p)=>{calls++;assert.equal(p.length,2);return {status:'unavailable',candidates:[]}};
+ const tree=await load('../src/app/room/[slug]/page.tsx',d).default({params});
+ assert.match(text(tree),/저장된 추천을 확인하지 못했어요/);
+ assert.equal(elements(tree).filter(n=>n.type==='calculate').length,0);assert.equal(calls,1);
 });

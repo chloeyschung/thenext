@@ -20,6 +20,7 @@ try {
     { column_name:'fingerprint', data_type:'text', is_nullable:'NO' },
     { column_name:'payload', data_type:'jsonb', is_nullable:'NO' },
     { column_name:'computed_at', data_type:'timestamp with time zone', is_nullable:'NO' },
+    { column_name:'options', data_type:'jsonb', is_nullable:'YES' },
   ]);
   const primaryKey = (await client.query("SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conrelid='public.saved_calculation_results'::regclass AND contype='p'")).rows;
   assert.deepEqual(primaryKey, [{ definition:'PRIMARY KEY (room_key, fingerprint)' }]);

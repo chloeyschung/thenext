@@ -9,7 +9,7 @@ export function load(file, deps = {}, globals = {}) {
   }).outputText;
   const exports = {};
   const resolved = { ...sharedUiDeps(), ...deps };
-  runInNewContext(source, { exports, require: id => id in resolved ? resolved[id] : id.startsWith('@/') ? requireAlias(id) : nativeRequire(id), Request, Response, URL, ...globals });
+  runInNewContext(source, { exports, require: id => id in resolved ? resolved[id] : id.startsWith('@/') ? requireAlias(id) : nativeRequire(id), Request, Response, URL, URLSearchParams, ...globals });
   return exports;
 }
 /** Presentational defaults every isolated render needs; tests can still override them. */

@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { load } from '../tests/helpers.mjs';
-import { protectedResults, storedResults, calculationFingerprint } from '../src/lib/protections/results.ts';
+import { protectedResults, storedResults, roomStoredResults, calculationFingerprint } from '../src/lib/protections/results.ts';
 const { PGlite } = await import(process.env.PGLITE_MODULE || '@electric-sql/pglite');
 const db = new PGlite();
 let assertions = 0;
@@ -58,6 +58,11 @@ try {
   const failed = await protectedResults('pipeline',people,{store,recalculate:true,compute:async()=>{throw Error('offline failure');}});
   check(failed.status === 'unavailable', 'failed recalc reports failure');
   check((await storedResults('pipeline',people,{store})).computedAt === first.computedAt, 'failed recalc retains prior result');
+  check((await store.list('pipeline'))[0].options.kind === 'restaurant', 'normalized options survive SQL publication');
+  const food = await protectedResults('food-selection',people,{store,food:' 한식  국수 ',compute:async()=>[]});
+  const selection = await roomStoredResults('food-selection',people,{store});
+  check(selection.status === 'cached' && selection.computedAt === food.computedAt && selection.options.food === '한식 국수', 'empty food result discoverable by current fingerprint');
+  check((await roomStoredResults('food-selection',people.map(p=>({...p,homeLat:35})),{store})).status === 'missing', 'SQL selection rejects stale participant inputs');
   const fp = calculationFingerprint(people, process.env.TRANSIT_PROVIDER === 'odsay' ? 'odsay' : 'tmap');
   check(await store.acquire('pipeline',fp,'invalid-write'), 'atomic failure setup');
   await assert.rejects(store.publish('pipeline',fp,'invalid-write',{candidates:[],computedAt:'not-a-date'})); assertions++;

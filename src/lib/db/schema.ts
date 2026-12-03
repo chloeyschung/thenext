@@ -68,6 +68,8 @@ export const savedCalculationResults = pgTable("saved_calculation_results", {
   fingerprint: text("fingerprint").notNull(),
   payload: jsonb("payload").notNull(),
   computedAt: timestamp("computed_at", { withTimezone: true }).notNull(),
+  // Nullable for legacy snapshots; the fingerprint remains authoritative.
+  options: jsonb("options").$type<import("@/types/domain").CandidateOptions>(),
 }, (table) => [primaryKey({ columns: [table.roomKey, table.fingerprint] })]);
 
 // Account data is private and deliberately independent of anonymous rooms.

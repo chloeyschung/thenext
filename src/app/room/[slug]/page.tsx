@@ -2,8 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { ShareLink } from "@/components/ShareLink";
+import { CalculateResults } from "@/components/CalculateResults";
 import { getRoomBySlug, listParticipants } from "@/lib/db/queries";
-import { storedResults } from "@/lib/protections/results";
+import { roomStoredResults } from "@/lib/protections/results";
 
 export const dynamic = "force-dynamic";
 
@@ -18,9 +19,11 @@ export default async function RoomPage({
 
   const participants = await listParticipants(room.id);
   const canSeeResults = participants.length >= 2;
-  // Exact default-condition lookup only; room navigation must never compute.
-  const saved = canSeeResults ? await storedResults(room.id, participants, { kind: "restaurant" }) : null;
-  const resultLabel = saved?.status === "cached" ? "추천 결과 보기" : saved?.status === "missing" ? "추천 장소 찾기" : "추천 확인하기";
+  // Selection is read-only and revalidates the current participant/provider fingerprint.
+  const saved = canSeeResults ? await roomStoredResults(room.id, participants) : null;
+  const options = saved?.options ?? { kind: "restaurant" as const };
+  const query = new URLSearchParams({ kind: options.kind ?? "restaurant", ...(options.food ? { food: options.food } : {}) });
+  const resultsHref = `/room/${slug}/results?${query}`;
 
   return (
     <main className="app-page room-page">
@@ -63,14 +66,18 @@ export default async function RoomPage({
 
       <div className="space-y-3">
 
-        {canSeeResults ? (
+        {canSeeResults ? saved?.status === "missing" ? (
+          <CalculateResults slug={slug} options={options} hasSavedResult={false} resultsHref={resultsHref} />
+        ) : saved?.status === "cached" ? (
           <Link
-            href={`/room/${slug}/results`}
+            href={resultsHref}
             prefetch={false}
             className="primary-button w-full"
           >
-            {resultLabel}
+            추천 결과 보기
           </Link>
+        ) : (
+          <div className="space-y-3"><p role="status" className="text-sm text-slate-600">저장된 추천을 확인하지 못했어요. 새 추천은 실행하지 않았어요.</p><a href={`/room/${slug}`} className="secondary-button w-full">다시 확인하기</a></div>
         ) : (
           <p className="text-center text-sm text-neutral-500">
             2명 이상 입력하면 결과를 볼 수 있어요.

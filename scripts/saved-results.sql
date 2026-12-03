@@ -8,6 +8,8 @@ CREATE TABLE IF NOT EXISTS saved_calculation_results (
   computed_at timestamptz NOT NULL,
   PRIMARY KEY (room_key, fingerprint)
 );
+-- Additive discovery metadata only. Existing payloads/fingerprints are untouched.
+ALTER TABLE saved_calculation_results ADD COLUMN IF NOT EXISTS options jsonb;
 -- Legacy publication always used clock_timestamp() + 600 seconds, even after expiry.
 -- Recover that recorded completion time, not migration/visit time. Payloads with
 -- no trustworthy fingerprint/time are retained untouched in calculation_cache.

@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import type { CandidateOptions } from "@/types/domain";
 import { Spinner } from "@/components/Spinner";
 
-export function CalculateResults({ slug, options, hasSavedResult }: {
-  slug: string; options: CandidateOptions; hasSavedResult: boolean;
+export function CalculateResults({ slug, options, hasSavedResult, resultsHref }: {
+  slug: string; options: CandidateOptions; hasSavedResult: boolean; resultsHref?: string;
 }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -29,7 +29,8 @@ export function CalculateResults({ slug, options, hasSavedResult }: {
         return;
       }
       setConfirming(false);
-      router.refresh(); // Read-only: show the snapshot just saved by POST.
+      if (resultsHref) router.push(resultsHref);
+      else router.refresh(); // Read-only: show the snapshot just saved by POST.
     } catch { setMessage("연결이 원활하지 않아요. 잠시 후 다시 시도해주세요."); }
     finally { inFlight.current = false; setPending(false); }
   }
